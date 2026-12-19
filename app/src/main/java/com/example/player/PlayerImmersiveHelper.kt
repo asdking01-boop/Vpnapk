@@ -214,8 +214,10 @@ object PlayerImmersiveHelper {
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             if (nm.isNotificationPolicyAccessGranted) {
-                val currentFilter = nm.currentInterruptionFilter
-                repository.saveInterruptionFilter(currentFilter)
+                if (repository.getSavedInterruptionFilter() == null) {
+                    val currentFilter = nm.currentInterruptionFilter
+                    repository.saveInterruptionFilter(currentFilter)
+                }
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             }
         } catch (e: Exception) {

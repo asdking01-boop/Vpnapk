@@ -90,7 +90,7 @@ fun SeriesDetailsScreen(
     BackHandler(onBack = onDismiss)
 
     val context = LocalContext.current
-    var selectedSeasonIndex by remember { mutableStateOf(0) }
+    var selectedSeasonIndex by remember(seriesItem.id) { mutableStateOf(0) }
     var showManualMatchDialog by remember(seriesItem.id) { mutableStateOf(false) }
 
     val details = seriesDetails ?: SeriesDetails(
@@ -122,21 +122,38 @@ fun SeriesDetailsScreen(
 
     val activeSeason = details.seasons.getOrNull(selectedSeasonIndex) ?: details.seasons.firstOrNull()
 
-    // Find the last-watched episode if any in watchHistory
-    val lastWatched = remember(watchHistory, seriesItem.id, seriesItem.streamId) {
-        watchHistory.firstOrNull { it.mediaId.startsWith("ep_${seriesItem.streamId}") || it.mediaId == seriesItem.id }
+    // Find the last-watched episode in watchHistory (matches Xtream numeric episode IDs, M3U IDs, and parent series ID)
+    val allSeasonEpisodes = remember(details.seasons) {
+        details.seasons.flatMap { it.episodes }
+    }
+    val allEpisodeIds = remember(allSeasonEpisodes) {
+        allSeasonEpisodes.map { it.id }.toSet()
+    }
+    val lastWatched = remember(watchHistory, seriesItem.id, seriesItem.streamId, allEpisodeIds) {
+        watchHistory.firstOrNull { wp ->
+            wp.mediaId in allEpisodeIds ||
+                wp.mediaId.startsWith("ep_${seriesItem.streamId}") ||
+                wp.mediaId == seriesItem.id
+        }
     }
 
     // Determine target episode for "Play Series" primary action (resume last watched or first episode)
-    val targetResumeEpisode: Episode? = remember(activeSeason, details.seasons, lastWatched) {
-        if (lastWatched != null && lastWatched.episodeNum != null) {
-            val allEps = details.seasons.flatMap { it.episodes }
-            allEps.find { it.episodeNum == lastWatched.episodeNum && (lastWatched.seasonNum == null || it.seasonNumber == lastWatched.seasonNum) }
+    val targetResumeEpisode: Episode? = remember(activeSeason, allSeasonEpisodes, lastWatched) {
+        if (lastWatched != null) {
+            allSeasonEpisodes.find { it.id == lastWatched.mediaId }
+                ?: if (lastWatched.episodeNum != null) {
+                    allSeasonEpisodes.find {
+                        it.episodeNum == lastWatched.episodeNum &&
+                            (lastWatched.seasonNum == null || it.seasonNumber == lastWatched.seasonNum)
+                    }
+                } else {
+                    null
+                }
                 ?: activeSeason?.episodes?.firstOrNull()
-                ?: details.seasons.firstOrNull()?.episodes?.firstOrNull()
+                ?: allSeasonEpisodes.firstOrNull()
         } else {
             activeSeason?.episodes?.firstOrNull()
-                ?: details.seasons.firstOrNull()?.episodes?.firstOrNull()
+                ?: allSeasonEpisodes.firstOrNull()
         }
     }
 

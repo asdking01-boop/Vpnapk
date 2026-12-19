@@ -103,15 +103,54 @@ fun HomeScreen(
     }
 
     val continueWatchingItems = remember(watchHistory, movies, series) {
-        val allPlayable = movies + series
-        watchHistory.mapNotNull { progress ->
-            allPlayable.find { it.id == progress.mediaId }
-        }
+        val playableById = (movies + series).associateBy { it.id }
+        watchHistory
+            .filter { it.type != com.example.data.model.MediaType.LIVE && it.durationMs > 0L && it.progressFraction < 0.96f }
+            .mapNotNull { progress ->
+                playableById[progress.mediaId] ?: run {
+                    // Preserve watch history items that aren't in the first paginated page
+                    if (progress.streamUrl.isNotBlank() || progress.type == com.example.data.model.MediaType.SERIES) {
+                        val parsedStreamId = progress.mediaId.substringAfterLast('_').toIntOrNull() ?: 0
+                        MediaItem(
+                            id = progress.mediaId,
+                            streamId = parsedStreamId,
+                            name = progress.title,
+                            title = progress.title,
+                            type = progress.type,
+                            streamIcon = progress.posterUrl,
+                            backdrop = progress.posterUrl,
+                            streamUrl = progress.streamUrl
+                        )
+                    } else null
+                }
+            }
+            .distinctBy { it.id }
     }
 
     val favoriteItems = remember(favorites, movies, series, liveStreams) {
-        val favIds = favorites.map { it.mediaId }.toSet()
-        (movies + series + liveStreams).filter { favIds.contains(it.id) }
+        val loadedById = (movies + series + liveStreams).associateBy { it.id }
+        favorites.map { fav ->
+            loadedById[fav.mediaId] ?: MediaItem(
+                id = fav.mediaId,
+                streamId = fav.mediaId.substringAfterLast('_').toIntOrNull() ?: 0,
+                name = fav.title,
+                title = fav.title,
+                type = fav.type,
+                streamIcon = fav.posterUrl,
+                backdrop = fav.posterUrl,
+                categoryName = fav.categoryName,
+                rating = fav.rating,
+                year = fav.year,
+                resolution = fav.quality,
+                quality = fav.quality,
+                streamUrl = fav.streamUrl,
+                groupKey = fav.groupKey,
+                seq = fav.seq,
+                groupOrder = fav.groupOrder,
+                serverOrder = fav.serverOrder,
+                tmdbId = fav.tmdbId
+            )
+        }.distinctBy { it.id }
     }
 
     val fourKMovies = remember(movies) {

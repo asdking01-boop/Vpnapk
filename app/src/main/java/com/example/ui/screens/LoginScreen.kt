@@ -50,14 +50,29 @@ fun LoginScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val focusManager = LocalFocusManager.current
+    val isM3uUrl = remember(serverUrl) {
+        com.example.data.api.M3uPlaylistParser.isM3uPlaylistUrl(serverUrl.trim())
+    }
 
     val submitLogin = {
-        if (serverUrl.isBlank() || username.isBlank() || password.isBlank()) {
-            errorMessage = "Please enter Server URL, Username, and Password."
+        val trimmedUrl = serverUrl.trim()
+        val trimmedUser = username.trim()
+        val trimmedPass = password.trim()
+        val missingRequiredFields = if (isM3uUrl) {
+            trimmedUrl.isBlank()
+        } else {
+            trimmedUrl.isBlank() || trimmedUser.isBlank() || trimmedPass.isBlank()
+        }
+        if (missingRequiredFields) {
+            errorMessage = if (isM3uUrl) {
+                "Please enter a valid M3U playlist URL."
+            } else {
+                "Please enter Server URL, Username, and Password (or paste a direct .m3u URL)."
+            }
         } else {
             isSubmitting = true
             errorMessage = null
-            onPerformLogin(serverUrl.trim(), username.trim(), password.trim()) { success, error ->
+            onPerformLogin(trimmedUrl, trimmedUser, trimmedPass) { success, error ->
                 isSubmitting = false
                 if (success) {
                     onLoginSuccess()
@@ -101,8 +116,8 @@ fun LoginScreen(
                 )
 
                 Text(
-                    text = "Xtream Codes API Compatible",
-                    color = TextSecondary,
+                    text = if (isM3uUrl) "M3U Playlist Detected • Username & Password Optional" else "Xtream Codes & M3U Playlist Compatible",
+                    color = if (isM3uUrl) AccentEmerald else TextSecondary,
                     fontSize = 12.sp
                 )
 

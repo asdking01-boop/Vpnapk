@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -26,11 +28,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -42,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -114,7 +121,9 @@ fun PlayerScreen(
     seriesDetails: SeriesDetails? = null,
     moviesPlaylist: List<MediaItem> = emptyList(),
     onPlayEpisode: ((Episode) -> Unit)? = null,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
+    isArabic: Boolean = false,
+    onEnterPip: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -129,6 +138,58 @@ fun PlayerScreen(
     var showRotationDialog by remember { mutableStateOf(false) }
     var orientationFeedbackText by remember { mutableStateOf<String?>(null) }
     var orientationTransitionTick by remember { mutableIntStateOf(0) }
+
+    // Screen Lock Mode (prevents accidental taps & swipes during playback)
+    var isScreenLocked by rememberSaveable { mutableStateOf(false) }
+    var showUnlockHint by remember { mutableStateOf(false) }
+
+    // Sleep Timer (countdown in seconds or end-of-video pause)
+    var sleepTimerRemainingSec by rememberSaveable { mutableIntStateOf(0) }
+    var sleepAtEndOfVideo by rememberSaveable { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
+
+    // Smart Cinema Gestures: Brightness (left swipe), Volume (right swipe), Double-tap ±10s
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    var gestureHudMode by remember { mutableStateOf<String?>(null) } // "BRIGHTNESS" or "VOLUME"
+    var gestureHudPercent by remember { mutableFloatStateOf(0.5f) }
+    var brightnessLevel by remember {
+        mutableFloatStateOf(
+            activity?.window?.attributes?.screenBrightness?.takeIf { it in 0.01f..1.0f } ?: 0.5f
+        )
+    }
+    var hasModifiedBrightness by remember { mutableStateOf(false) }
+    var doubleTapSide by remember { mutableStateOf<String?>(null) } // "LEFT", "RIGHT", "CENTER"
+    var doubleTapTick by remember { mutableIntStateOf(0) }
+
+    // Restore system brightness when leaving the player if user adjusted brightness via gesture
+    DisposableEffect(Unit) {
+        onDispose {
+            if (hasModifiedBrightness && activity != null) {
+                try {
+                    val lp = activity.window.attributes
+                    lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    activity.window.attributes = lp
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(showUnlockHint) {
+        if (showUnlockHint) {
+            delay(2500L)
+            showUnlockHint = false
+        }
+    }
+
+    LaunchedEffect(doubleTapTick) {
+        if (doubleTapTick > 0) {
+            delay(650L)
+            doubleTapSide = null
+        }
+    }
 
     // Default Fullscreen Behavior: Landscape is always the default orientation when entering fullscreen
     DisposableEffect(isFullscreen, fullscreenOrientation) {
@@ -168,11 +229,20 @@ fun PlayerScreen(
     }
 
     BackHandler(enabled = true) {
-        if (showRotationDialog) {
-            showRotationDialog = false
-        } else {
-            PlayerImmersiveHelper.exitFullscreenAndRestoreOrientation(activity)
-            onClose()
+        when {
+            isScreenLocked -> {
+                showUnlockHint = true
+            }
+            showSleepTimerDialog -> {
+                showSleepTimerDialog = false
+            }
+            showRotationDialog -> {
+                showRotationDialog = false
+            }
+            else -> {
+                PlayerImmersiveHelper.exitFullscreenAndRestoreOrientation(activity)
+                onClose()
+            }
         }
     }
 
@@ -224,6 +294,7 @@ fun PlayerScreen(
     val selectedAudioTrack by playerWrapper.selectedAudioTrack.collectAsState()
     val availableSubtitleTracks by playerWrapper.availableSubtitleTracks.collectAsState()
     val selectedSubtitleTrack by playerWrapper.selectedSubtitleTrack.collectAsState()
+    val playbackSpeed by playerWrapper.playbackSpeed.collectAsState()
 
     val effectiveQualityString = remember(detectedQualityBadge, episode?.quality, mediaItem.quality, mediaItem.resolution) {
         detectedQualityBadge.ifBlank {
@@ -234,7 +305,73 @@ fun PlayerScreen(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var currentAspectRatio by remember { mutableStateOf(userSettings.defaultAspectRatio) }
-    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+
+    // Sleep Timer countdown loop
+    LaunchedEffect(sleepTimerRemainingSec > 0) {
+        while (sleepTimerRemainingSec > 0) {
+            delay(1000L)
+            sleepTimerRemainingSec = (sleepTimerRemainingSec - 1).coerceAtLeast(0)
+            if (sleepTimerRemainingSec == 0) {
+                playerWrapper.pauseForLifecycle()
+                controlsVisible = true
+                Toast.makeText(
+                    context,
+                    if (isArabic) "انتهى مؤقت النوم — تم إيقاف التشغيل" else "Sleep timer finished — playback paused",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    // End-of-video Sleep Timer trigger
+    LaunchedEffect(playerUiState, sleepAtEndOfVideo) {
+        if (sleepAtEndOfVideo && playerUiState == PlayerUiState.ENDED) {
+            sleepAtEndOfVideo = false
+            controlsVisible = true
+            Toast.makeText(
+                context,
+                if (isArabic) "انتهى الفيديو — تم إيقاف التشغيل بمؤقت النوم" else "Sleep timer: paused at end of video",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // Resolve Next Episode for Netflix-style Auto-Play Up Next card
+    val nextEpisode: Episode? = remember(seriesDetails, episode, mediaItem.type) {
+        if (mediaItem.type != MediaType.SERIES || episode == null) {
+            null
+        } else {
+            val allEps = seriesDetails?.seasons
+                ?.sortedBy { it.seasonNumber }
+                ?.flatMap { season -> season.episodes.sortedBy { it.episodeNum } }
+                .orEmpty()
+            val idx = allEps.indexOfFirst {
+                it.id == episode.id ||
+                    (it.seasonNumber == episode.seasonNumber && it.episodeNum == episode.episodeNum)
+            }
+            if (idx >= 0 && idx + 1 < allEps.size) allEps[idx + 1] else null
+        }
+    }
+    var upNextDismissedForEpId by remember(episode?.id) { mutableStateOf<String?>(null) }
+    val isNearEpisodeEnd = nextEpisode != null &&
+        onPlayEpisode != null &&
+        !sleepAtEndOfVideo &&
+        !isScreenLocked &&
+        upNextDismissedForEpId != episode?.id &&
+        (playerUiState == PlayerUiState.ENDED ||
+            (duration > 60_000L && currentPos >= duration - 15_000L && currentPos < duration))
+    var upNextCountdownSec by remember(episode?.id, isNearEpisodeEnd) { mutableIntStateOf(10) }
+
+    LaunchedEffect(isNearEpisodeEnd, nextEpisode?.id) {
+        if (isNearEpisodeEnd && nextEpisode != null && onPlayEpisode != null) {
+            upNextCountdownSec = 10
+            while (upNextCountdownSec > 0) {
+                delay(1000L)
+                upNextCountdownSec--
+            }
+            onPlayEpisode(nextEpisode)
+        }
+    }
 
     LaunchedEffect(orientationFeedbackText) {
         if (orientationFeedbackText != null) {
@@ -351,7 +488,7 @@ fun PlayerScreen(
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
 
-    val anyModalOpen = showSpeedDialog || showQualityDialog || showAudioSubtitleDialog || showPlaylistDialog || showCastDialog || showRotationDialog
+    val anyModalOpen = showSpeedDialog || showQualityDialog || showAudioSubtitleDialog || showPlaylistDialog || showCastDialog || showRotationDialog || showSleepTimerDialog
 
     // Auto-hide controls after 3.5 seconds of inactivity while video is actively playing
     LaunchedEffect(controlsVisible, playerUiState, isPlaying, isScrubbing, anyModalOpen, lastSeekInteractionTick) {
@@ -389,15 +526,130 @@ fun PlayerScreen(
         playerUiState != PlayerUiState.ERROR &&
         !isSpinnerVisible
 
+    val latestIsLocked by rememberUpdatedState(isScreenLocked)
+    val latestIsSeekable by rememberUpdatedState(isSeekable)
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                controlsVisible = !controlsVisible
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = {
+                        if (latestIsLocked) {
+                            showUnlockHint = !showUnlockHint
+                        } else {
+                            controlsVisible = !controlsVisible
+                        }
+                    },
+                    onDoubleTap = { offset ->
+                        if (latestIsLocked || size.width <= 0) return@detectTapGestures
+                        val fractionX = offset.x / size.width.toFloat()
+                        when {
+                            fractionX < 0.36f -> {
+                                if (latestIsSeekable) {
+                                    lastSeekInteractionTick++
+                                    when (val result = playerWrapper.seekBackward(10_000L)) {
+                                        is SeekResult.Seeked -> {
+                                            scrubFraction = (result.targetPositionMs.toFloat() / result.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                                            doubleTapSide = "LEFT"
+                                            doubleTapTick++
+                                        }
+                                        SeekResult.NotSeekable -> {
+                                            seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
+                                        }
+                                    }
+                                }
+                            }
+                            fractionX > 0.64f -> {
+                                if (latestIsSeekable) {
+                                    lastSeekInteractionTick++
+                                    when (val result = playerWrapper.seekForward(10_000L)) {
+                                        is SeekResult.Seeked -> {
+                                            scrubFraction = (result.targetPositionMs.toFloat() / result.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                                            doubleTapSide = "RIGHT"
+                                            doubleTapTick++
+                                        }
+                                        SeekResult.NotSeekable -> {
+                                            seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                playerWrapper.togglePlayPause()
+                                doubleTapSide = "CENTER"
+                                doubleTapTick++
+                            }
+                        }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                var dragMode: String? = null
+                var volumeFloat = 0.5f
+                detectVerticalDragGestures(
+                    onDragStart = { startOffset ->
+                        if (latestIsLocked || size.width <= 0 || size.height <= 0) {
+                            dragMode = null
+                            return@detectVerticalDragGestures
+                        }
+                        if (startOffset.x < size.width * 0.5f) {
+                            dragMode = "BRIGHTNESS"
+                            val currentWinBrightness = activity?.window?.attributes?.screenBrightness
+                            if (currentWinBrightness != null && currentWinBrightness in 0.01f..1.0f) {
+                                brightnessLevel = currentWinBrightness
+                            }
+                            gestureHudMode = "BRIGHTNESS"
+                            gestureHudPercent = brightnessLevel
+                        } else {
+                            dragMode = "VOLUME"
+                            val maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1)
+                            val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                            volumeFloat = (curVol.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
+                            gestureHudMode = "VOLUME"
+                            gestureHudPercent = volumeFloat
+                        }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        val activeMode = dragMode ?: return@detectVerticalDragGestures
+                        if (latestIsLocked || size.height <= 0) return@detectVerticalDragGestures
+                        change.consume()
+                        val deltaFraction = (-dragAmount) / (size.height * 0.65f)
+                        if (activeMode == "BRIGHTNESS") {
+                            brightnessLevel = (brightnessLevel + deltaFraction).coerceIn(0.05f, 1.0f)
+                            gestureHudPercent = brightnessLevel
+                            activity?.window?.let { win ->
+                                try {
+                                    val lp = win.attributes
+                                    lp.screenBrightness = brightnessLevel
+                                    win.attributes = lp
+                                    hasModifiedBrightness = true
+                                } catch (_: Exception) {
+                                }
+                            }
+                        } else if (activeMode == "VOLUME") {
+                            volumeFloat = (volumeFloat + deltaFraction).coerceIn(0f, 1f)
+                            gestureHudPercent = volumeFloat
+                            audioManager?.let { am ->
+                                try {
+                                    val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                    val targetIdx = (volumeFloat * maxVol).toInt().coerceIn(0, maxVol)
+                                    am.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0)
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        dragMode = null
+                        gestureHudMode = null
+                    },
+                    onDragCancel = {
+                        dragMode = null
+                        gestureHudMode = null
+                    }
+                )
             }
             .testTag("player_screen")
     ) {
@@ -571,7 +823,7 @@ fun PlayerScreen(
 
         // 4. Main Cinematic Controls Overlay (Top Bar, Center Controls, Bottom Timeline & Pill Bar)
         AnimatedVisibility(
-            visible = controlsVisible || playerUiState == PlayerUiState.ERROR,
+            visible = !isScreenLocked && (controlsVisible || playerUiState == PlayerUiState.ERROR),
             enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
             exit = fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)),
             modifier = Modifier.fillMaxSize()
@@ -836,6 +1088,59 @@ fun PlayerScreen(
                                         softWrap = false
                                     )
                                 }
+                            }
+
+                            // Sleep Timer Button (with live active indicator)
+                            val isSleepTimerActive = sleepTimerRemainingSec > 0 || sleepAtEndOfVideo
+                            Box {
+                                PlayerGlassIconButton(
+                                    icon = Icons.Default.Bedtime,
+                                    contentDescription = if (isArabic) "مؤقت النوم" else "Sleep Timer",
+                                    onClick = { showSleepTimerDialog = true },
+                                    size = rightBtnSize,
+                                    iconSize = rightIconSize,
+                                    isHighlighted = isSleepTimerActive,
+                                    modifier = Modifier.testTag("player_sleep_timer_button")
+                                )
+                                if (isSleepTimerActive) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(3.dp)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(KrasRedBright)
+                                    )
+                                }
+                            }
+
+                            // Screen Lock Button
+                            PlayerGlassIconButton(
+                                icon = Icons.Default.LockOpen,
+                                contentDescription = if (isArabic) "قفل الشاشة" else "Lock Screen",
+                                onClick = {
+                                    isScreenLocked = true
+                                    controlsVisible = false
+                                    showUnlockHint = true
+                                },
+                                size = rightBtnSize,
+                                iconSize = rightIconSize,
+                                modifier = Modifier.testTag("player_lock_button")
+                            )
+
+                            // Picture-in-Picture Button (Android 8.0+ when wide enough)
+                            if (onEnterPip != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isWideToolbar) {
+                                PlayerGlassIconButton(
+                                    icon = Icons.Default.PictureInPictureAlt,
+                                    contentDescription = if (isArabic) "صورة داخل صورة" else "Picture-in-Picture",
+                                    onClick = {
+                                        controlsVisible = false
+                                        onEnterPip()
+                                    },
+                                    size = rightBtnSize,
+                                    iconSize = rightIconSize,
+                                    modifier = Modifier.testTag("player_pip_button")
+                                )
                             }
 
                             // Cast Button
@@ -1330,12 +1635,20 @@ fun PlayerScreen(
                             icon = Icons.Default.FileDownload,
                             label = "Download",
                             onClick = {
-                                onDownloadClick()
-                                Toast.makeText(
-                                    context,
-                                    "Added \"${episode?.title ?: mediaItem.name}\" to Downloads",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                if (mediaItem.type == MediaType.LIVE) {
+                                    Toast.makeText(
+                                        context,
+                                        if (isArabic) "لا يمكن تحميل قنوات البث المباشر" else "Live TV channels cannot be downloaded",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    onDownloadClick()
+                                    Toast.makeText(
+                                        context,
+                                        "Added \"${episode?.title ?: mediaItem.name}\" to Downloads",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -1365,6 +1678,283 @@ fun PlayerScreen(
                 .padding(top = 68.dp)
         )
 
+        // Active Sleep Timer Countdown Badge (shown at top when controls are visible)
+        AnimatedVisibility(
+            visible = !isScreenLocked && controlsVisible && (sleepTimerRemainingSec > 0 || sleepAtEndOfVideo),
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 68.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xCC12141E))
+                    .border(1.dp, KrasRedBright.copy(alpha = 0.65f), RoundedCornerShape(50))
+                    .clickable { showSleepTimerDialog = true }
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .testTag("player_sleep_timer_badge")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Bedtime,
+                    contentDescription = null,
+                    tint = KrasRedBright,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = if (sleepAtEndOfVideo) {
+                        if (isArabic) "نهاية الفيديو" else "End of video"
+                    } else {
+                        formatTime(sleepTimerRemainingSec * 1000L)
+                    },
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Brightness / Volume Swipe Gesture HUD Pill
+        AnimatedVisibility(
+            visible = gestureHudMode != null,
+            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.92f),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .testTag("player_gesture_hud")
+        ) {
+            val isBrightness = gestureHudMode == "BRIGHTNESS"
+            val pctInt = (gestureHudPercent * 100f).toInt().coerceIn(0, 100)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xD910121A))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Icon(
+                    imageVector = when {
+                        isBrightness -> Icons.Default.Brightness6
+                        pctInt == 0 -> Icons.AutoMirrored.Filled.VolumeOff
+                        else -> Icons.AutoMirrored.Filled.VolumeUp
+                    },
+                    contentDescription = null,
+                    tint = KrasRedBright,
+                    modifier = Modifier.size(20.dp)
+                )
+                LinearProgressIndicator(
+                    progress = { gestureHudPercent.coerceIn(0f, 1f) },
+                    color = KrasRedBright,
+                    trackColor = Color.White.copy(alpha = 0.2f),
+                    modifier = Modifier
+                        .width(110.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                )
+                Text(
+                    text = "$pctInt%",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.widthIn(min = 34.dp)
+                )
+            }
+        }
+
+        // Double-Tap ±10s Seek / Center Play-Pause Feedback Indicator
+        AnimatedVisibility(
+            visible = doubleTapSide != null,
+            enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.85f),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier
+                .align(
+                    when (doubleTapSide) {
+                        "LEFT" -> Alignment.CenterStart
+                        "RIGHT" -> Alignment.CenterEnd
+                        else -> Alignment.Center
+                    }
+                )
+                .padding(horizontal = 42.dp)
+                .testTag("player_double_tap_indicator")
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xCC12141E))
+                    .border(1.dp, KrasRedBright.copy(alpha = 0.7f), RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Icon(
+                    imageVector = when (doubleTapSide) {
+                        "LEFT" -> Icons.Default.Replay10
+                        "RIGHT" -> Icons.Default.Forward10
+                        else -> if (isPlaying) Icons.Default.PlayArrow else Icons.Default.Pause
+                    },
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+                if (doubleTapSide == "LEFT" || doubleTapSide == "RIGHT") {
+                    Text(
+                        text = if (doubleTapSide == "LEFT") "-10s" else "+10s",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+
+        // Floating Screen Lock Unlock Pill (appears on tap when Screen Lock is active)
+        AnimatedVisibility(
+            visible = isScreenLocked && showUnlockHint,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xE6141622))
+                    .border(1.2.dp, KrasRedBright, RoundedCornerShape(50))
+                    .clickable {
+                        isScreenLocked = false
+                        showUnlockHint = false
+                        controlsVisible = true
+                    }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .testTag("player_unlock_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = KrasRedBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (isArabic) "إلغاء قفل الشاشة" else "Unlock Screen",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Netflix-Style "Up Next Episode" Auto-Play Countdown Card
+        AnimatedVisibility(
+            visible = isNearEpisodeEnd && nextEpisode != null && onPlayEpisode != null,
+            enter = fadeIn(tween(240)) + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut(tween(180)) + slideOutVertically(targetOffsetY = { it / 2 }),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(end = 22.dp, bottom = if (controlsVisible) 130.dp else 28.dp)
+                .testTag("player_up_next_card")
+        ) {
+            val targetEp = nextEpisode
+            if (targetEp != null && onPlayEpisode != null) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .widthIn(min = 240.dp, max = 310.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xEB10121B))
+                        .border(1.dp, KrasRedBright.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isArabic) "الحلقة التالية خلال ${upNextCountdownSec}ث" else "Up Next in ${upNextCountdownSec}s",
+                            color = KrasRedBright,
+                            fontSize = 11.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        IconButton(
+                            onClick = { upNextDismissedForEpId = episode?.id },
+                            modifier = Modifier
+                                .size(22.dp)
+                                .testTag("player_next_episode_cancel_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isArabic) "إلغاء" else "Cancel",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "S${targetEp.seasonNumber}:E${targetEp.episodeNum} • ${targetEp.title}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    LinearProgressIndicator(
+                        progress = { ((10 - upNextCountdownSec) / 10f).coerceIn(0f, 1f) },
+                        color = KrasRedBright,
+                        trackColor = Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                    )
+
+                    Button(
+                        onClick = { onPlayEpisode(targetEp) },
+                        colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("player_next_episode_play_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isArabic) "تشغيل الآن" else "Play Next Episode",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
         // Screen Rotation Selector Overlay (Landscape – Horizontal Fullscreen / Portrait – Vertical Fullscreen)
         ScreenRotationSelectorOverlay(
             visible = showRotationDialog,
@@ -1381,8 +1971,134 @@ fun PlayerScreen(
     }
 
     // =========================================================================
-    // DIALOGS & SHEETS (Speed, Quality, Audio & Subtitles, Playlist/Episodes, Cast)
+    // DIALOGS & SHEETS (Sleep Timer, Speed, Quality, Audio & Subtitles, Playlist/Episodes, Cast)
     // =========================================================================
+
+    // 0. Sleep Timer Dialog
+    if (showSleepTimerDialog) {
+        val timerOptions = listOf(
+            0 to (if (isArabic) "إيقاف المؤقت" else "Off"),
+            15 to (if (isArabic) "15 دقيقة" else "15 minutes"),
+            30 to (if (isArabic) "30 دقيقة" else "30 minutes"),
+            45 to (if (isArabic) "45 دقيقة" else "45 minutes"),
+            60 to (if (isArabic) "60 دقيقة" else "60 minutes"),
+            90 to (if (isArabic) "90 دقيقة" else "90 minutes"),
+            -1 to (if (isArabic) "عند نهاية الفيديو" else "End of video")
+        )
+        AlertDialog(
+            onDismissRequest = { showSleepTimerDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Bedtime, contentDescription = null, tint = KrasRedBright)
+                    Text(
+                        text = if (isArabic) "مؤقت النوم" else "Sleep Timer",
+                        color = Color.White,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (sleepTimerRemainingSec > 0) {
+                        Text(
+                            text = if (isArabic) {
+                                "الوقت المتبقي: ${formatTime(sleepTimerRemainingSec * 1000L)}"
+                            } else {
+                                "Time remaining: ${formatTime(sleepTimerRemainingSec * 1000L)}"
+                            },
+                            color = KrasRedBright,
+                            fontSize = 12.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+                    timerOptions.forEach { (mins, label) ->
+                        val isSelected = when (mins) {
+                            0 -> sleepTimerRemainingSec == 0 && !sleepAtEndOfVideo
+                            -1 -> sleepAtEndOfVideo
+                            else -> !sleepAtEndOfVideo && sleepTimerRemainingSec in ((mins - 1) * 60 + 1)..(mins * 60)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isSelected) KrasRedBright else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable {
+                                    when (mins) {
+                                        0 -> {
+                                            sleepTimerRemainingSec = 0
+                                            sleepAtEndOfVideo = false
+                                        }
+                                        -1 -> {
+                                            sleepTimerRemainingSec = 0
+                                            sleepAtEndOfVideo = true
+                                        }
+                                        else -> {
+                                            sleepAtEndOfVideo = false
+                                            sleepTimerRemainingSec = mins * 60
+                                        }
+                                    }
+                                    showSleepTimerDialog = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = label,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    when (mins) {
+                                        0 -> {
+                                            sleepTimerRemainingSec = 0
+                                            sleepAtEndOfVideo = false
+                                        }
+                                        -1 -> {
+                                            sleepTimerRemainingSec = 0
+                                            sleepAtEndOfVideo = true
+                                        }
+                                        else -> {
+                                            sleepAtEndOfVideo = false
+                                            sleepTimerRemainingSec = mins * 60
+                                        }
+                                    }
+                                    showSleepTimerDialog = false
+                                },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = KrasRedBright,
+                                    unselectedColor = TextSecondary
+                                )
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSleepTimerDialog = false }) {
+                    Text(if (isArabic) "إغلاق" else "Close", color = TextSecondary)
+                }
+            },
+            containerColor = CinemaDark,
+            shape = RoundedCornerShape(22.dp)
+        )
+    }
 
     // 1. Playback Speed Dialog
     if (showSpeedDialog) {
@@ -1418,7 +2134,6 @@ fun PlayerScreen(
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
-                                    playbackSpeed = speed
                                     playerWrapper.setPlaybackSpeed(speed)
                                     showSpeedDialog = false
                                 }
@@ -1436,7 +2151,6 @@ fun PlayerScreen(
                             RadioButton(
                                 selected = isSelected,
                                 onClick = {
-                                    playbackSpeed = speed
                                     playerWrapper.setPlaybackSpeed(speed)
                                     showSpeedDialog = false
                                 },

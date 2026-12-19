@@ -88,12 +88,12 @@ object M3uPlaylistParser {
                 val rawName = pendingTitle.ifBlank { "Stream ${autoStreamId + 1}" }
                 val groupTitle = pendingAttrs["group-title"].orEmpty().ifBlank { "General" }
                 val logoUrl = pendingAttrs["tvg-logo"].orEmpty()
-                val tmdbIdAttr = pendingAttrs["tvg-id"]?.toIntOrNull()
-                    ?: pendingAttrs["tmdb-id"]?.toIntOrNull()
+                val tmdbIdAttr = pendingAttrs["tmdb-id"]?.toIntOrNull()
+                    ?: pendingAttrs["tmdb_id"]?.toIntOrNull()
                     ?: 0
 
                 val mediaType = classifyEntryType(rawName, groupTitle, streamUrl)
-                val catSlug = groupTitle.lowercase().replace(Regex("""[^a-z0-9]+"""), "_").trim('_').ifBlank { "general" }
+                val catSlug = buildCategorySlug(groupTitle)
                 val catId = "${mediaType.name.lowercase()}_$catSlug"
 
                 val catEntity = CategoryEntity(
@@ -303,5 +303,14 @@ object M3uPlaylistParser {
             return MediaType.MOVIE
         }
         return MediaType.LIVE
+    }
+
+    internal fun buildCategorySlug(groupTitle: String): String {
+        val trimmed = groupTitle.trim()
+        if (trimmed.isEmpty()) return "general"
+        val unicodeSlug = trimmed.lowercase()
+            .replace(Regex("""[^\p{L}\p{N}]+"""), "_")
+            .trim('_')
+        return unicodeSlug.ifBlank { "cat_${(trimmed.hashCode() and 0x7fffffff).toString(16)}" }
     }
 }

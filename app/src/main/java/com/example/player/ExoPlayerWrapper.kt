@@ -182,6 +182,9 @@ class ExoPlayerWrapper(private val context: Context) {
     private val _selectedSubtitleTrack = MutableStateFlow(offSubtitleOption)
     val selectedSubtitleTrack = _selectedSubtitleTrack.asStateFlow()
 
+    private val _playbackSpeed = MutableStateFlow(1.0f)
+    val playbackSpeed = _playbackSpeed.asStateFlow()
+
     private var retryCount = 0
     private var lastMediaUrl: String? = null
     private var currentVideoHeight = 0
@@ -313,6 +316,10 @@ class ExoPlayerWrapper(private val context: Context) {
 
         override fun onPlayerError(error: PlaybackException) {
             val player = exoPlayer ?: return
+            val isBehindLiveWindow = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+            val isLiveStream = isBehindLiveWindow ||
+                player.isCurrentMediaItemLive ||
+                KrasMediaPlaybackService.currentMetadata.isLive
             if (retryCount < 2 && !lastMediaUrl.isNullOrBlank()) {
                 retryCount++
                 _isBuffering.value = true
@@ -321,9 +328,16 @@ class ExoPlayerWrapper(private val context: Context) {
                 } else {
                     PlayerUiState.PREPARING
                 }
-                val resumePos = _currentPosition.value.coerceAtLeast(0L)
-                if (resumePos > 0L) {
-                    player.seekTo(resumePos)
+                if (isLiveStream) {
+                    pendingSeekTargetMs = null
+                    pendingSeekTimestampMs = 0L
+                    _currentPosition.value = 0L
+                    player.seekToDefaultPosition()
+                } else {
+                    val resumePos = _currentPosition.value.coerceAtLeast(0L)
+                    if (resumePos > 0L) {
+                        player.seekTo(resumePos)
+                    }
                 }
                 player.prepare()
                 player.playWhenReady = true
@@ -905,6 +919,10 @@ class ExoPlayerWrapper(private val context: Context) {
         }
 
         val player = getPlayer()
+        if (_playbackSpeed.value != 1.0f || player.playbackParameters.speed != 1.0f) {
+            _playbackSpeed.value = 1.0f
+            player.playbackParameters = PlaybackParameters(1.0f)
+        }
         val effectiveMetadata = metadata ?: KrasMediaPlaybackService.currentMetadata
         if (!isSameUrl || player.mediaItemCount == 0) {
             val mediaItem = KrasMediaPlaybackService.buildMedia3Item(url, effectiveMetadata)
@@ -944,9 +962,17 @@ class ExoPlayerWrapper(private val context: Context) {
         if (player.mediaItemCount == 0) {
             player.setMediaItem(KrasMediaPlaybackService.buildMedia3Item(url))
         }
-        val resumePos = _currentPosition.value.coerceAtLeast(0L)
-        if (resumePos > 0L) {
-            player.seekTo(resumePos)
+        val isLiveStream = player.isCurrentMediaItemLive || KrasMediaPlaybackService.currentMetadata.isLive
+        if (isLiveStream) {
+            pendingSeekTargetMs = null
+            pendingSeekTimestampMs = 0L
+            _currentPosition.value = 0L
+            player.seekToDefaultPosition()
+        } else {
+            val resumePos = _currentPosition.value.coerceAtLeast(0L)
+            if (resumePos > 0L) {
+                player.seekTo(resumePos)
+            }
         }
         player.playWhenReady = true
         player.prepare()
@@ -1111,7 +1137,9 @@ class ExoPlayerWrapper(private val context: Context) {
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        exoPlayer?.playbackParameters = PlaybackParameters(speed)
+        val clamped = speed.coerceIn(0.25f, 3.0f)
+        _playbackSpeed.value = clamped
+        exoPlayer?.playbackParameters = PlaybackParameters(clamped)
     }
 
     fun updatePosition() {
@@ -1127,6 +1155,10 @@ class ExoPlayerWrapper(private val context: Context) {
         isUserScrubbing = false
         if (isBackgroundAudioOnly) {
             setBackgroundAudioOnlyMode(false)
+        }
+        if (_playbackSpeed.value != 1.0f) {
+            _playbackSpeed.value = 1.0f
+            exoPlayer?.playbackParameters = PlaybackParameters(1.0f)
         }
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()

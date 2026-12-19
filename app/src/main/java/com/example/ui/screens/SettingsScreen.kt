@@ -930,16 +930,41 @@ fun SettingsScreen(
 
     // Parental PIN Dialog
     if (showPinDialog) {
+        var pinError by remember { mutableStateOf<String?>(null) }
+        val isDisabling = userSettings.parentalEnabled && userSettings.parentalPin.length == 4
         AlertDialog(
-            onDismissRequest = { showPinDialog = false },
-            title = { Text("Parental PIN", color = Color.White) },
+            onDismissRequest = {
+                showPinDialog = false
+                enteredPin = ""
+                pinError = null
+            },
+            title = {
+                Text(
+                    text = if (isDisabling) "Verify Parental PIN" else "Set Parental PIN",
+                    color = Color.White
+                )
+            },
             text = {
                 Column {
-                    Text("Enter a 4-digit security PIN:", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        text = if (isDisabling) {
+                            "Enter your current 4-digit PIN to disable Parental Controls:"
+                        } else {
+                            "Enter a 4-digit security PIN:"
+                        },
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = enteredPin,
-                        onValueChange = { if (it.length <= 4) enteredPin = it },
+                        onValueChange = { value ->
+                            if (value.length <= 4 && value.all { it.isDigit() }) {
+                                enteredPin = value
+                                pinError = null
+                            }
+                        },
+                        isError = pinError != null,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -950,21 +975,37 @@ fun SettingsScreen(
                         ),
                         singleLine = true
                     )
+                    if (pinError != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = pinError!!,
+                            color = KrasRedBright,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (enteredPin.length == 4) {
-                            onUpdateSettings(
-                                userSettings.copy(
-                                    parentalEnabled = !userSettings.parentalEnabled,
-                                    parentalPin = enteredPin
-                                )
-                            )
-                            showPinDialog = false
-                            enteredPin = ""
+                        if (enteredPin.length != 4) {
+                            pinError = "PIN must be exactly 4 digits."
+                            return@Button
                         }
+                        if (isDisabling && enteredPin != userSettings.parentalPin) {
+                            pinError = "Incorrect PIN. Please try again."
+                            return@Button
+                        }
+                        onUpdateSettings(
+                            userSettings.copy(
+                                parentalEnabled = !userSettings.parentalEnabled,
+                                parentalPin = if (isDisabling) "" else enteredPin
+                            )
+                        )
+                        showPinDialog = false
+                        enteredPin = ""
+                        pinError = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = KrasRed)
                 ) {
@@ -972,7 +1013,13 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPinDialog = false }) {
+                TextButton(
+                    onClick = {
+                        showPinDialog = false
+                        enteredPin = ""
+                        pinError = null
+                    }
+                ) {
                     Text("Cancel", color = TextSecondary)
                 }
             },

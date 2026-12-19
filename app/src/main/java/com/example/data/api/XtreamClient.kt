@@ -71,6 +71,30 @@ class XtreamClient(
         return url
     }
 
+    private fun encodeQueryParam(value: String): String {
+        return try {
+            java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+        } catch (_: Exception) {
+            value
+        }
+    }
+
+    private fun buildPlayerApiUrl(
+        serverUrl: String,
+        username: String,
+        password: String,
+        extraParams: String = ""
+    ): String {
+        val base = normalizeUrl(serverUrl)
+        val u = encodeQueryParam(username)
+        val p = encodeQueryParam(password)
+        return if (extraParams.isNotEmpty()) {
+            "$base/player_api.php?username=$u&password=$p&$extraParams"
+        } else {
+            "$base/player_api.php?username=$u&password=$p"
+        }
+    }
+
     suspend fun authenticate(
         serverUrl: String,
         user: String,
@@ -110,7 +134,7 @@ class XtreamClient(
                 return@withContext Result.success(account)
             }
 
-            val apiUrl = "$base/player_api.php?username=$user&password=$pass"
+            val apiUrl = buildPlayerApiUrl(base, user, pass)
             val request = Request.Builder().url(apiUrl).get().build()
 
             val body = httpClient.newCall(request).execute().use { response ->
@@ -242,8 +266,7 @@ class XtreamClient(
             return@withContext ConditionalFetchResult.Success(account, conditionalHeaders ?: ConditionalHttpHeaders())
         }
         try {
-            val base = normalizeUrl(account.serverUrl)
-            val apiUrl = "$base/player_api.php?username=${account.username}&password=${account.password}"
+            val apiUrl = buildPlayerApiUrl(account.serverUrl, account.username, account.password)
             val request = buildConditionalRequest(apiUrl, conditionalHeaders)
 
             httpClient.newCall(request).execute().use { response ->
@@ -329,7 +352,7 @@ class XtreamClient(
             MediaType.SERIES -> "Series"
         }
         val list = mutableListOf<CategoryEntity>()
-        val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=$action"
+        val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=$action")
         val request = buildConditionalRequest(url, conditionalHeaders)
 
         try {
@@ -422,7 +445,7 @@ class XtreamClient(
         conditionalHeaders: ConditionalHttpHeaders? = null,
         onBatch: suspend (List<MediaItemEntity>) -> Unit
     ): ConditionalFetchResult<Int> = withContext(Dispatchers.IO) {
-        val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_live_streams"
+        val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_live_streams")
         val request = buildConditionalRequest(url, conditionalHeaders)
         val base = normalizeUrl(account.serverUrl)
         var totalCount = 0
@@ -638,7 +661,7 @@ class XtreamClient(
         conditionalHeaders: ConditionalHttpHeaders? = null,
         onBatch: suspend (List<MediaItemEntity>) -> Unit
     ): ConditionalFetchResult<Int> = withContext(Dispatchers.IO) {
-        val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_vod_streams"
+        val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_vod_streams")
         val request = buildConditionalRequest(url, conditionalHeaders)
         val base = normalizeUrl(account.serverUrl)
         var totalCount = 0
@@ -830,7 +853,7 @@ class XtreamClient(
         conditionalHeaders: ConditionalHttpHeaders? = null,
         onBatch: suspend (List<MediaItemEntity>) -> Unit
     ): ConditionalFetchResult<Int> = withContext(Dispatchers.IO) {
-        val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_series"
+        val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_series")
         val request = buildConditionalRequest(url, conditionalHeaders)
         var totalCount = 0
         val batch = ArrayList<MediaItemEntity>(batchSize)
@@ -1029,7 +1052,7 @@ class XtreamClient(
         for (channel in channels.take(30)) {
             if (channel.streamId <= 0) continue
             try {
-                val url = "$base/player_api.php?username=${account.username}&password=${account.password}&action=get_short_epg&stream_id=${channel.streamId}&limit=2"
+                val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_short_epg&stream_id=${channel.streamId}&limit=2")
                 val request = Request.Builder().url(url).get().build()
                 httpClient.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) {
@@ -1141,7 +1164,7 @@ class XtreamClient(
         fallbackQuality: String = ""
     ): String? = withContext(Dispatchers.IO) {
         try {
-            val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_vod_info&vod_id=$vodId"
+            val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_vod_info&vod_id=$vodId")
             val request = Request.Builder().url(url).build()
             val body = httpClient.newCall(request).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
@@ -1174,7 +1197,7 @@ class XtreamClient(
         fallbackQuality: String = ""
     ): XtreamVodDetails? = withContext(Dispatchers.IO) {
         try {
-            val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_vod_info&vod_id=$vodId"
+            val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_vod_info&vod_id=$vodId")
             val request = Request.Builder().url(url).build()
             val body = httpClient.newCall(request).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
@@ -1248,7 +1271,7 @@ class XtreamClient(
     // --- On-Demand Series Details (Fetched per series, not for the whole catalog) ---
     suspend fun getSeriesDetails(account: Account, seriesId: Int): SeriesDetails? = withContext(Dispatchers.IO) {
         try {
-            val url = "${normalizeUrl(account.serverUrl)}/player_api.php?username=${account.username}&password=${account.password}&action=get_series_info&series_id=$seriesId"
+            val url = buildPlayerApiUrl(account.serverUrl, account.username, account.password, "action=get_series_info&series_id=$seriesId")
             val request = Request.Builder().url(url).build()
             val body = httpClient.newCall(request).execute().use { resp ->
                 if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
@@ -1257,7 +1280,7 @@ class XtreamClient(
 
             val json = try { JSONObject(body) } catch (e: Exception) { return@withContext null }
             val info = json.optJSONObject("info") ?: JSONObject()
-            val seasonsJson = json.optJSONObject("episodes") ?: JSONObject()
+            val rawEpisodes = json.opt("episodes")
 
             val name = info.optString("name", "Series $seriesId")
             val cover = info.optString("cover", "")
@@ -1266,7 +1289,8 @@ class XtreamClient(
             val director = info.optString("director", "")
             val genre = info.optString("genre", "")
             val releaseDate = info.optString("releaseDate", "")
-            val rating = info.optDouble("rating", 8.2)
+            val ratingRaw = info.optDouble("rating", 8.2)
+            val rating = if (ratingRaw.isNaN() || ratingRaw < 0.0) 8.2 else ratingRaw
 
             val backdropArr = info.optJSONArray("backdrop_path")
             val rawBackdrop = if (backdropArr != null && backdropArr.length() > 0) {
@@ -1287,15 +1311,34 @@ class XtreamClient(
             )
 
             val seasonsList = mutableListOf<Season>()
-            val keys = seasonsJson.keys()
             val base = normalizeUrl(account.serverUrl)
             var bestEpisodeQuality = seriesBaseQuality
 
-            while (keys.hasNext()) {
-                val seasonNumStr = keys.next()
-                val seasonNum = seasonNumStr.toIntOrNull() ?: 1
-                val epArray = seasonsJson.optJSONArray(seasonNumStr) ?: JSONArray()
+            // Xtream servers may return "episodes" as a JSONObject ({"1": [...], "2": [...]})
+            // OR as a JSONArray ([[ep1, ep2], [ep1]]) or empty JSONArray ([]).
+            val seasonEntries = mutableListOf<Pair<Int, JSONArray>>()
+            when (rawEpisodes) {
+                is JSONObject -> {
+                    val keys = rawEpisodes.keys()
+                    while (keys.hasNext()) {
+                        val seasonNumStr = keys.next()
+                        val seasonNum = seasonNumStr.toIntOrNull() ?: 1
+                        val epArray = rawEpisodes.optJSONArray(seasonNumStr) ?: continue
+                        seasonEntries.add(seasonNum to epArray)
+                    }
+                }
+                is JSONArray -> {
+                    for (idx in 0 until rawEpisodes.length()) {
+                        val entry = rawEpisodes.opt(idx)
+                        if (entry is JSONArray && entry.length() > 0) {
+                            val firstSeasonNum = entry.optJSONObject(0)?.optInt("season", idx + 1) ?: (idx + 1)
+                            seasonEntries.add(firstSeasonNum.coerceAtLeast(1) to entry)
+                        }
+                    }
+                }
+            }
 
+            for ((seasonNum, epArray) in seasonEntries) {
                 val epList = mutableListOf<Episode>()
                 for (j in 0 until epArray.length()) {
                     try {

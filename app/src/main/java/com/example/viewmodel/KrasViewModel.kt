@@ -183,7 +183,10 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
     // Room-backed global search results
     private val _searchResults = MutableStateFlow<List<MediaItem>>(emptyList())
     val searchResults = _searchResults.asStateFlow()
+    private val _activeSearchQuery = MutableStateFlow("")
+    val activeSearchQuery = _activeSearchQuery.asStateFlow()
     private var currentSearchQuery = ""
+    private var searchJob: Job? = null
 
     // Active Movie & Series Details (loaded on demand with IPTV-first + TMDb fallback & caching)
     private val _selectedMovieForDetails = MutableStateFlow<MediaItem?>(null)
@@ -1874,10 +1877,15 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
     // --- Global Room Search (Ordered with LiveChannelOrder) ---
     fun performSearch(query: String) {
         currentSearchQuery = query
+        _activeSearchQuery.value = query
         val account = _activeAccount.value ?: return
         val order = _userSettings.value.liveChannelOrder
-        viewModelScope.launch(Dispatchers.IO) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                if (query.isNotBlank()) {
+                    delay(150L)
+                }
                 if (query.isBlank()) {
                     val combined = _movies.value + _series.value +
                             ChannelNameNormalizer.sortMediaItems(_liveStreams.value, order)
@@ -1901,6 +1909,8 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                         _searchResults.value = (moviesAndSeries + liveOnly).distinctBy { it.id }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -2462,7 +2472,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
             TmdbMetadataMatcher.isValidSynopsis(cachedDetails.plot, cachedDetails.name) &&
             TmdbMetadataMatcher.isValidBackdropUrl(cachedDetails.backdrop, cachedDetails.cover)
 
-        if (isCompleteAndFresh && cachedDetails != null) {
+        if (isCompleteAndFresh) {
             _currentSeriesDetails.value = cachedDetails
             _isSeriesDetailsLoading.value = false
             return
@@ -3548,7 +3558,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 if (_favorites.value.any { it.mediaId == itemId }) {
-                    _favorites.value = repository.getFavorites(_userSettings.value.liveChannelOrder)
+                    _favorites.value = repository.getFavorites(_userSettings.value.liveChannelOrder, activeKrasUserId())
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -3556,9 +3566,61 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun persistCurrentWatchProgress(
+        item: MediaItem,
+        ep: Episode?,
+        curPos: Long,
+        dur: Long
+    ) {
+        if (dur <= 0L || curPos <= 5_000L || item.type == MediaType.LIVE) return
+        val nowMs = System.currentTimeMillis()
+        val effectiveStreamUrl = ep?.streamUrl?.ifBlank { item.streamUrl } ?: item.streamUrl
+        val progress = WatchProgress(
+            id = ep?.id ?: item.id,
+            mediaId = ep?.id ?: item.id,
+            title = if (ep != null) "${item.name} • S${ep.seasonNumber}:E${ep.episodeNum}" else item.name,
+            type = item.type,
+            posterUrl = ep?.coverUrl?.ifEmpty { item.streamIcon } ?: item.streamIcon,
+            positionMs = curPos,
+            durationMs = dur,
+            seasonNum = ep?.seasonNumber,
+            episodeNum = ep?.episodeNum,
+            streamUrl = effectiveStreamUrl,
+            updatedAt = nowMs
+        )
+        withContext(Dispatchers.IO) {
+            repository.saveWatchProgress(progress)
+            // Also track the parent series item so Continue Watching on HomeScreen can resume the series directly
+            if (ep != null && item.type == MediaType.SERIES && item.id != ep.id) {
+                repository.saveWatchProgress(
+                    WatchProgress(
+                        id = item.id,
+                        mediaId = item.id,
+                        title = item.name,
+                        type = MediaType.SERIES,
+                        posterUrl = item.streamIcon,
+                        positionMs = curPos,
+                        durationMs = dur,
+                        seasonNum = ep.seasonNumber,
+                        episodeNum = ep.episodeNum,
+                        streamUrl = effectiveStreamUrl,
+                        updatedAt = nowMs
+                    )
+                )
+            }
+            val uid = activeKrasUserId()
+            if (!smartSyncEngine.store.isFavoritesOrHistoryDirty(uid)) {
+                smartSyncEngine.store.markFavoritesOrHistoryDirty(uid)
+            }
+        }
+        _watchHistory.value = withContext(Dispatchers.IO) { repository.getWatchHistory() }
+    }
+
     private fun startPositionTracker() {
         progressTrackingJob?.cancel()
         progressTrackingJob = viewModelScope.launch {
+            var lastSavedAtMs = 0L
+            var lastSavedPosMs = -1L
             while (true) {
                 delay(1000)
                 try {
@@ -3567,27 +3629,20 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                     val ep = _nowPlayingEpisode.value
                     val curPos = playerWrapper.currentPosition.value
                     val dur = playerWrapper.duration.value
+                    val nowMs = System.currentTimeMillis()
 
-                    if (dur > 0 && curPos > 5000) {
-                        val progress = WatchProgress(
-                            id = ep?.id ?: item.id,
-                            mediaId = ep?.id ?: item.id,
-                            title = ep?.title ?: item.name,
-                            type = item.type,
-                            posterUrl = ep?.coverUrl?.ifEmpty { item.streamIcon } ?: item.streamIcon,
-                            positionMs = curPos,
-                            durationMs = dur,
-                            updatedAt = System.currentTimeMillis()
-                        )
-                        withContext(Dispatchers.IO) {
-                            repository.saveWatchProgress(progress)
-                            val uid = activeKrasUserId()
-                            if (!smartSyncEngine.store.isFavoritesOrHistoryDirty(uid)) {
-                                smartSyncEngine.store.markFavoritesOrHistoryDirty(uid)
-                            }
+                    if (dur > 0L && curPos > 5_000L && item.type != MediaType.LIVE) {
+                        val posDelta = kotlin.math.abs(curPos - lastSavedPosMs)
+                        val shouldPersist = lastSavedAtMs == 0L ||
+                            (nowMs - lastSavedAtMs >= 5_000L && posDelta >= 1_500L)
+                        if (shouldPersist) {
+                            lastSavedAtMs = nowMs
+                            lastSavedPosMs = curPos
+                            persistCurrentWatchProgress(item, ep, curPos, dur)
                         }
-                        _watchHistory.value = withContext(Dispatchers.IO) { repository.getWatchHistory() }
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -3596,7 +3651,20 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopPlayback() {
+        val closingItem = _nowPlayingItem.value
+        val closingEpisode = _nowPlayingEpisode.value
+        val closingPos = playerWrapper.currentPosition.value
+        val closingDur = playerWrapper.duration.value
         progressTrackingJob?.cancel()
+        if (closingItem != null && closingDur > 0L && closingPos > 5_000L && closingItem.type != MediaType.LIVE) {
+            viewModelScope.launch {
+                try {
+                    persistCurrentWatchProgress(closingItem, closingEpisode, closingPos, closingDur)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
         playerWrapper.stop()
         _nowPlayingItem.value = null
         _nowPlayingEpisode.value = null

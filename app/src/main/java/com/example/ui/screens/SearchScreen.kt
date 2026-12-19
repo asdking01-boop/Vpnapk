@@ -134,7 +134,7 @@ fun SearchScreen(
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("search_query_input")
             )
         }

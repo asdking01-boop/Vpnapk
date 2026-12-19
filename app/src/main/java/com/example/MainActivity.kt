@@ -432,8 +432,15 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (isSearchOpen && !isSplashActive) {
                     // Full Screen Global Search (Room-backed & LiveChannelOrder-sorted)
-                    val allMedia = remember(searchResults, movies, series, liveStreams) {
-                        if (searchResults.isNotEmpty()) searchResults else (movies + series + liveStreams)
+                    val activeSearchQuery by viewModel.activeSearchQuery.collectAsState()
+                    val allMedia = remember(searchResults, activeSearchQuery, movies, series, liveStreams) {
+                        if (activeSearchQuery.isNotBlank()) {
+                            searchResults
+                        } else if (searchResults.isNotEmpty()) {
+                            searchResults
+                        } else {
+                            movies + series + liveStreams
+                        }
                     }
                     SearchScreen(
                         allMedia = allMedia,
@@ -923,7 +930,17 @@ class MainActivity : ComponentActivity() {
                                     viewModel.startPlayback(channel)
                                 },
                                 onDownloadClick = {
-                                    viewModel.downloadItem(activeMedia)
+                                    if (activeEpisode != null) {
+                                        viewModel.downloadItem(
+                                            activeMedia.copy(
+                                                id = activeEpisode.id,
+                                                name = "${activeMedia.name} - ${activeEpisode.title}",
+                                                streamUrl = activeEpisode.streamUrl.ifBlank { activeMedia.streamUrl }
+                                            )
+                                        )
+                                    } else if (activeMedia.type != MediaType.LIVE) {
+                                        viewModel.downloadItem(activeMedia)
+                                    }
                                 },
                                 seriesDetails = currentSeriesDetails,
                                 moviesPlaylist = movies,
@@ -932,6 +949,10 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRetry = {
                                     viewModel.retryPlayback()
+                                },
+                                isArabic = isArabic,
+                                onEnterPip = {
+                                    PlayerImmersiveHelper.enterPictureInPicture(this@MainActivity)
                                 }
                             )
                         }
