@@ -55,6 +55,20 @@ import com.example.ui.components.liquidPressClickable
 import com.example.ui.theme.*
 import java.util.Locale
 
+enum class EpisodeWatchStatus {
+    UNWATCHED,
+    IN_PROGRESS,
+    WATCHED
+}
+
+internal fun resolveEpisodeWatchStatus(progressRatio: Float): EpisodeWatchStatus {
+    return when {
+        progressRatio >= 0.90f -> EpisodeWatchStatus.WATCHED
+        progressRatio > 0.02f -> EpisodeWatchStatus.IN_PROGRESS
+        else -> EpisodeWatchStatus.UNWATCHED
+    }
+}
+
 private fun formatSeriesResumeClock(millis: Long): String {
     val totalSec = (millis / 1000L).coerceAtLeast(0L)
     val hrs = totalSec / 3600L
@@ -79,7 +93,7 @@ private fun formatSeriesResumeClock(millis: Long): String {
  * - Compact gold "الإعلان / Trailer" pill button
  * - Dark OLED "تنزيل / Download" card bar with gold icon & "حفظ / Save" label
  * - Warm gold "القصة / Story" section, TMDB Cast Carousel & Manual Match
- * - Gold Season selector tabs, sleek OLED Episode rows, and Similar Series
+ * - Gold Season selector tabs, sleek OLED Episode rows with Watched/In-Progress indicators, and Similar Series
  */
 @Composable
 fun SeriesDetailsScreen(
@@ -110,6 +124,7 @@ fun SeriesDetailsScreen(
 
     val context = LocalContext.current
     var selectedSeasonIndex by remember(seriesItem.id) { mutableStateOf(0) }
+    var hasAutoSelectedSeason by remember(seriesItem.id) { mutableStateOf(false) }
     var showManualMatchDialog by remember(seriesItem.id) { mutableStateOf(false) }
 
     val details = seriesDetails ?: SeriesDetails(
@@ -153,6 +168,20 @@ fun SeriesDetailsScreen(
             wp.mediaId in allEpisodeIds ||
                 wp.mediaId.startsWith("ep_${seriesItem.streamId}") ||
                 wp.mediaId == seriesItem.id
+        }
+    }
+
+    // Automatically focus the season containing the user's last watched episode
+    LaunchedEffect(details.seasons, lastWatched?.seasonNum, lastWatched?.mediaId) {
+        if (!hasAutoSelectedSeason && lastWatched != null && details.seasons.size > 1) {
+            val targetIdx = details.seasons.indexOfFirst { season ->
+                (lastWatched.seasonNum != null && season.seasonNumber == lastWatched.seasonNum) ||
+                    season.episodes.any { it.id == lastWatched.mediaId }
+            }
+            if (targetIdx >= 0) {
+                selectedSeasonIndex = targetIdx
+                hasAutoSelectedSeason = true
+            }
         }
     }
 
@@ -737,13 +766,25 @@ fun SeriesDetailsScreen(
                 }
             }
 
-            // 5. Sleek OLED Episode List with Gold Accents
+            // 5. Sleek OLED Episode List with Gold Accents + Watched / In-Progress / Unwatched Indicators
             if (activeSeason != null && activeSeason.episodes.isNotEmpty()) {
                 items(activeSeason.episodes, key = { it.id }) { ep ->
                     val epProgress = watchHistory.firstOrNull { it.mediaId == ep.id && it.durationMs > 0L }
                     val epProgressRatio = if (epProgress != null && epProgress.durationMs > 0L) {
                         (epProgress.positionMs.toFloat() / epProgress.durationMs.toFloat()).coerceIn(0f, 1f)
                     } else 0f
+                    val watchStatus = resolveEpisodeWatchStatus(epProgressRatio)
+                    val epThumb = ep.coverUrl.ifBlank { details.backdrop.ifBlank { details.cover } }.takeIf { it.isNotBlank() }
+                    val epThumbRequest = remember(epThumb) {
+                        epThumb?.let { url ->
+                            coil.request.ImageRequest.Builder(context)
+                                .data(url)
+                                .size(240, 150)
+                                .precision(coil.size.Precision.INEXACT)
+                                .crossfade(140)
+                                .build()
+                        }
+                    }
 
                     Row(
                         modifier = Modifier
@@ -751,14 +792,17 @@ fun SeriesDetailsScreen(
                             .padding(horizontal = 20.dp, vertical = 6.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(OledSurface)
-                            .border(0.8.dp, OledHairline, RoundedCornerShape(14.dp))
+                            .border(
+                                width = if (watchStatus == EpisodeWatchStatus.IN_PROGRESS) 1.dp else 0.8.dp,
+                                color = if (watchStatus == EpisodeWatchStatus.IN_PROGRESS) LuxuryGold.copy(alpha = 0.55f) else OledHairline,
+                                shape = RoundedCornerShape(14.dp)
+                            )
                             .clickable { onPlayEpisode(seriesItem, ep) }
                             .padding(10.dp)
                             .testTag("episode_item_${ep.episodeNum}"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Episode Thumbnail with Play Badge & optional gold progress bar
-                        val epThumb = ep.coverUrl.ifBlank { details.backdrop.ifBlank { details.cover } }.takeIf { it.isNotBlank() }
+                        // Episode Thumbnail with Play / Watched Badge & gold progress bar
                         Box(
                             modifier = Modifier
                                 .width(92.dp)
@@ -767,9 +811,9 @@ fun SeriesDetailsScreen(
                                 .background(OledSurfaceElevated),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (epThumb != null) {
+                            if (epThumbRequest != null) {
                                 AsyncImage(
-                                    model = epThumb,
+                                    model = epThumbRequest,
                                     contentDescription = ep.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
@@ -815,7 +859,7 @@ fun SeriesDetailsScreen(
                             ) {
                                 Text(
                                     text = "${ep.episodeNum}. ${ep.title}",
-                                    color = Color.White,
+                                    color = if (watchStatus == EpisodeWatchStatus.WATCHED) Color.White.copy(alpha = 0.78f) else Color.White,
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
@@ -852,14 +896,69 @@ fun SeriesDetailsScreen(
                                 }
                             }
 
-                            if (ep.durationSec > 0) {
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = if (isArabic) "${ep.durationSec / 60} دقيقة" else "${ep.durationSec / 60}m",
-                                    color = LuxuryGoldText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (ep.durationSec > 0) {
+                                    Text(
+                                        text = if (isArabic) "${ep.durationSec / 60} دقيقة" else "${ep.durationSec / 60}m",
+                                        color = LuxuryGoldText,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                when (watchStatus) {
+                                    EpisodeWatchStatus.WATCHED -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(LuxuryGoldBadgeBg)
+                                                .border(0.7.dp, LuxuryGold.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isArabic) "✓ تمت المشاهدة" else "✓ Watched",
+                                                color = LuxuryGold,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = OutfitFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    EpisodeWatchStatus.IN_PROGRESS -> {
+                                        val remainingMin = if (epProgress != null && epProgress.durationMs > epProgress.positionMs) {
+                                            ((epProgress.durationMs - epProgress.positionMs) / 60_000L).coerceAtLeast(1L)
+                                        } else null
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(LuxuryGold.copy(alpha = 0.14f))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (remainingMin != null) {
+                                                    if (isArabic) "باقي $remainingMin د" else "${remainingMin}m left"
+                                                } else {
+                                                    if (isArabic) "قيد المشاهدة" else "In Progress"
+                                                },
+                                                color = LuxuryGoldLight,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = OutfitFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    EpisodeWatchStatus.UNWATCHED -> {
+                                        Text(
+                                            text = if (isArabic) "غير مشاهدة" else "Unwatched",
+                                            color = TextMuted,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
                             }
                         }
 

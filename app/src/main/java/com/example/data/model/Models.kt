@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
@@ -116,6 +117,7 @@ enum class StartupAnimationMode(
 }
 
 
+@Immutable
 data class Account(
     val id: String,
     val name: String,
@@ -131,6 +133,7 @@ data class Account(
     val activationDate: String = ""
 )
 
+@Immutable
 data class MediaItem(
     val id: String,
     val streamId: Int,
@@ -160,6 +163,7 @@ data class MediaItem(
     val tmdbId: Int = 0
 )
 
+@Immutable
 data class Category(
     val categoryId: String,
     val categoryName: String,
@@ -167,6 +171,7 @@ data class Category(
     val type: MediaType = MediaType.MOVIE
 )
 
+@Immutable
 data class Season(
     val seasonNumber: Int,
     val name: String,
@@ -175,6 +180,7 @@ data class Season(
     val overview: String = ""
 )
 
+@Immutable
 data class Episode(
     val id: String,
     val episodeNum: Int,
@@ -190,6 +196,7 @@ data class Episode(
     val quality: String = ""
 )
 
+@Immutable
 data class SeriesDetails(
     val seriesId: Int,
     val name: String,
@@ -207,6 +214,7 @@ data class SeriesDetails(
     val tmdbId: Int = 0
 )
 
+@Immutable
 data class WatchProgress(
     val id: String,
     val mediaId: String,
@@ -224,6 +232,7 @@ data class WatchProgress(
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
+@Immutable
 data class FavoriteItem(
     val id: String,
     val mediaId: String,
@@ -243,6 +252,7 @@ data class FavoriteItem(
     val tmdbId: Int = 0
 )
 
+@Immutable
 data class DownloadItem(
     val id: String,
     val mediaId: String,
@@ -256,6 +266,7 @@ data class DownloadItem(
     val streamUrl: String = ""
 )
 
+@Immutable
 data class UserSettings(
     val accentColorIndex: Int = 0, // 0: Red, 1: Cyan, 2: Gold, 3: Emerald, 4: Purple
     val blurIntensity: String = "Medium", // Off, Low, Medium, High

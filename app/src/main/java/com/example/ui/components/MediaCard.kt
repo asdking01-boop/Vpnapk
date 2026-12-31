@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.data.api.TmdbMetadataMatcher
 import com.example.data.local.QualityDetector
 import com.example.data.model.CardStyle
@@ -45,15 +48,30 @@ import com.example.data.model.MediaType
 import com.example.data.model.WatchProgress
 import com.example.ui.theme.*
 
+@Composable
+private fun rememberSizedImageRequest(url: String?, widthPx: Int, heightPx: Int): ImageRequest? {
+    val context = LocalContext.current
+    return remember(url, widthPx, heightPx) {
+        url?.takeIf { it.isNotBlank() }?.let { validUrl ->
+            ImageRequest.Builder(context)
+                .data(validUrl)
+                .size(widthPx, heightPx)
+                .precision(Precision.INEXACT)
+                .crossfade(160)
+                .build()
+        }
+    }
+}
+
 private fun Modifier.cardGlassRim(cornerRadius: Dp = 14.dp): Modifier = this.drawWithCache {
     val r = cornerRadius.toPx()
     val corner = CornerRadius(r, r)
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.38f),
-            Color.White.copy(alpha = 0.09f),
+            Color.White.copy(alpha = 0.24f),
+            Color.White.copy(alpha = 0.06f),
             Color.White.copy(alpha = 0.03f),
-            Color.White.copy(alpha = 0.20f)
+            LuxuryGold.copy(alpha = 0.16f)
         ),
         start = Offset.Zero,
         end = Offset(size.width, size.height)
@@ -109,7 +127,11 @@ private fun PosterCard(
     watchProgress: WatchProgress?,
     modifier: Modifier = Modifier
 ) {
-    val effectiveQuality = resolveItemQuality(item)
+    val effectiveQuality = remember(item.id, item.quality, item.resolution, item.name, item.categoryName) {
+        resolveItemQuality(item)
+    }
+    val imageUrl = item.streamIcon.ifBlank { item.backdrop }.takeIf { it.isNotBlank() }
+    val imageRequest = rememberSizedImageRequest(imageUrl, widthPx = 320, heightPx = 480)
     Column(
         modifier = modifier
             .width(136.dp)
@@ -124,10 +146,9 @@ private fun PosterCard(
                 .background(OledSurface)
                 .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
         ) {
-            val imageUrl = item.streamIcon.ifBlank { item.backdrop }.takeIf { it.isNotBlank() }
-            if (imageUrl != null) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = imageUrl,
+                    model = imageRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -275,6 +296,8 @@ private fun WideCard(
     watchProgress: WatchProgress?,
     modifier: Modifier = Modifier
 ) {
+    val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
+    val imageRequest = rememberSizedImageRequest(imageUrl, widthPx = 560, heightPx = 320)
     Column(
         modifier = modifier
             .width(244.dp)
@@ -290,10 +313,9 @@ private fun WideCard(
                 .background(OledSurface)
                 .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
         ) {
-            val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
-            if (imageUrl != null) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = imageUrl,
+                    model = imageRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -357,12 +379,18 @@ private fun CompactCard(
     watchProgress: WatchProgress?,
     modifier: Modifier = Modifier
 ) {
-    val effectiveQuality = resolveItemQuality(item)
+    val effectiveQuality = remember(item.id, item.quality, item.resolution, item.name, item.categoryName) {
+        resolveItemQuality(item)
+    }
+    val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
+    val imageRequest = rememberSizedImageRequest(imageUrl, widthPx = 280, heightPx = 190)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(90.dp)
-            .liquidGlassPanel(cornerRadius = 14.dp, surfaceAlpha = 0.72f, borderAlpha = 0.42f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(OledSurface)
+            .border(0.8.dp, OledHairline, RoundedCornerShape(14.dp))
             .liquidPressClickable(onClick = onClick)
             .padding(8.dp)
             .testTag("media_card_compact_${item.id}"),
@@ -373,13 +401,12 @@ private fun CompactCard(
             modifier = Modifier
                 .width(110.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(8.dp))
-                .background(CinemaDark)
+                .clip(RoundedCornerShape(10.dp))
+                .background(OledSurfaceElevated)
         ) {
-            val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
-            if (imageUrl != null) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = imageUrl,
+                    model = imageRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -388,12 +415,12 @@ private fun CompactCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(CinemaCardElevated),
+                        .background(OledSurfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = item.name.firstOrNull()?.uppercase() ?: "K",
-                        color = KrasRedBright,
+                        color = LuxuryGold,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -401,16 +428,16 @@ private fun CompactCard(
             }
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(26.dp)
                     .align(Alignment.Center)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.6f)),
+                    .background(Color.Black.copy(alpha = 0.65f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Play",
-                    tint = Color.White,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -470,7 +497,7 @@ private fun CompactCard(
                 if (item.rating > 0.0) {
                     Text(
                         text = "★ ${String.format("%.1f", item.rating)}",
-                        color = RatingYellow,
+                        color = LuxuryGold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -483,7 +510,7 @@ private fun CompactCard(
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Favorite",
-                    tint = if (isFavorite) KrasRed else Color.White
+                    tint = if (isFavorite) LuxuryGold else TextMuted
                 )
             }
         }
@@ -499,21 +526,24 @@ private fun BillboardCard(
     watchProgress: WatchProgress?,
     modifier: Modifier = Modifier
 ) {
-    val effectiveQuality = resolveItemQuality(item)
+    val effectiveQuality = remember(item.id, item.quality, item.resolution, item.name, item.categoryName) {
+        resolveItemQuality(item)
+    }
+    val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
+    val imageRequest = rememberSizedImageRequest(imageUrl, widthPx = 640, heightPx = 380)
     Box(
         modifier = modifier
             .width(280.dp)
             .height(170.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(CinemaCard)
+            .background(OledSurface)
             .cardGlassRim(16.dp)
             .liquidPressClickable(onClick = onClick)
             .testTag("media_card_billboard_${item.id}")
     ) {
-        val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
-        if (imageUrl != null) {
+        if (imageRequest != null) {
             AsyncImage(
-                model = imageUrl,
+                model = imageRequest,
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -522,12 +552,12 @@ private fun BillboardCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CinemaCardElevated),
+                    .background(OledSurfaceElevated),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = item.name.firstOrNull()?.uppercase() ?: "K",
-                    color = KrasRedBright,
+                    color = LuxuryGold,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold
                 )

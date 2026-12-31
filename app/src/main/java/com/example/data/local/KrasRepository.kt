@@ -1497,7 +1497,8 @@ class KrasRepository(context: Context) {
     ): Map<String, List<MediaItem>> = withContext(Dispatchers.IO) {
         val result = LinkedHashMap<String, List<MediaItem>>()
         result["all"] = getLatestByCategory(accountId, type, "all", limitPerCategory)
-        for (cat in categories) {
+        // Bound eager per-category fan-out on massive IPTV catalogs; selected category still queries on demand
+        for (cat in categories.take(40)) {
             result[cat.categoryId] = getLatestByCategory(accountId, type, cat.categoryId, limitPerCategory)
         }
         result

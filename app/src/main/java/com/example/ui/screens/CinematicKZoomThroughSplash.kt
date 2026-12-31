@@ -278,8 +278,8 @@ fun CinematicKZoomThroughSplash(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    KrasRedBright.copy(alpha = 0.22f * frame.ambientGlowAlpha),
-                                    KrasRed.copy(alpha = 0.09f * frame.ambientGlowAlpha),
+                                    com.example.ui.theme.LuxuryGold.copy(alpha = 0.22f * frame.ambientGlowAlpha),
+                                    com.example.ui.theme.LuxuryGoldDeep.copy(alpha = 0.09f * frame.ambientGlowAlpha),
                                     Color.Transparent
                                 ),
                                 center = Offset(cx, cy),

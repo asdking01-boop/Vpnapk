@@ -436,7 +436,18 @@ private fun HeroCardSlide(
     pageOffset: Float,
     includeActionTestTags: Boolean
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val artworkUrl = item.streamIcon.ifBlank { item.backdrop }.takeIf { it.isNotBlank() }
+    val artworkRequest = androidx.compose.runtime.remember(artworkUrl) {
+        artworkUrl?.let { validUrl ->
+            coil.request.ImageRequest.Builder(context)
+                .data(validUrl)
+                .size(1080, 840)
+                .precision(coil.size.Precision.INEXACT)
+                .crossfade(180)
+                .build()
+        }
+    }
     val categoryBadgeLabel = when (item.type) {
         MediaType.SERIES -> if (isArabic) "مسلسلات" else "Series"
         MediaType.MOVIE -> if (isArabic) "أفلام" else "Movies"
@@ -448,10 +459,10 @@ private fun HeroCardSlide(
             .fillMaxSize()
             .clickable(onClick = onPlayClick)
     ) {
-        // High-Resolution Artwork with subtle swipe parallax
-        if (artworkUrl != null) {
+        // High-Resolution Artwork with subtle swipe parallax & bounded decode size
+        if (artworkRequest != null) {
             AsyncImage(
-                model = artworkUrl,
+                model = artworkRequest,
                 contentDescription = item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

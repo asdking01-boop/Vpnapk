@@ -365,57 +365,82 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
         return state.pendingOfflineChangesCount > 0 || smartSyncEngine.store.isFavoritesOrHistoryDirty(krasUserId)
     }
 
+    private data class InitialStartupSnapshot(
+        val settings: UserSettings,
+        val accounts: List<Account>,
+        val active: Account,
+        val favorites: List<FavoriteItem>,
+        val history: List<WatchProgress>,
+        val downloads: List<DownloadItem>,
+        val tmdbAccountState: TmdbAccountUiState,
+        val recentLive: List<MediaItem>,
+        val lastLive: MediaItem?
+    )
+
+    private var secondaryCatalogJob: Job? = null
+
     private fun loadInitialData() {
         viewModelScope.launch {
             try {
-                val (settings, loadedAccounts, active) = withContext(Dispatchers.IO) {
+                // Single batched IO hop instead of 5 sequential context switches
+                val snapshot = withContext(Dispatchers.IO) {
                     val s = repository.getUserSettings()
                     val accs = repository.getAccounts()
                     val act = repository.getActiveAccount()
-                    Triple(s, accs, act)
+                    val currentOrder = s.liveChannelOrder
+                    InitialStartupSnapshot(
+                        settings = s,
+                        accounts = accs,
+                        active = act,
+                        favorites = repository.getFavorites(currentOrder, act.id),
+                        history = repository.getWatchHistory(),
+                        downloads = repository.getDownloads(),
+                        tmdbAccountState = buildInitialTmdbAccountUiState(act.id),
+                        recentLive = repository.getRecentLiveChannels(),
+                        lastLive = repository.getLastWatchedLiveChannel()
+                    )
                 }
+
+                val settings = snapshot.settings
+                val active = snapshot.active
                 _userSettings.value = settings
                 KrasMediaPlaybackService.backgroundPlaybackEnabled = settings.backgroundPlayback
-                val currentOrder = settings.liveChannelOrder
-
-                val (favs, history, dlList) = withContext(Dispatchers.IO) {
-                    val f = repository.getFavorites(currentOrder, active.id)
-                    val h = repository.getWatchHistory()
-                    val d = repository.getDownloads()
-                    Triple(f, h, d)
-                }
-
-                _accounts.value = loadedAccounts
+                _accounts.value = snapshot.accounts
                 _activeAccount.value = active
-                _favorites.value = favs
-                _watchHistory.value = history
-                _downloads.value = dlList
-                _tmdbAccountState.value = withContext(Dispatchers.IO) {
-                    buildInitialTmdbAccountUiState(active.id)
+                _favorites.value = snapshot.favorites
+                _watchHistory.value = snapshot.history
+                _downloads.value = snapshot.downloads
+                _tmdbAccountState.value = snapshot.tmdbAccountState
+                _recentLiveChannels.value = snapshot.recentLive
+                _lastWatchedLiveChannel.value = snapshot.lastLive
+
+                // 1. Instant Startup: Load primary categories & first pages from Room immediately
+                //    so the Home screen renders on frame 1 without waiting for secondary maps or ExoPlayer.
+                val hadCachedContent = loadInitialPagesFromRoom(active)
+
+                // 2. Defer non-critical startup housekeeping & player warm-up past the first rendered frames
+                //    so cold start and initial 120Hz animations remain completely stutter-free.
+                viewModelScope.launch {
+                    if (hadCachedContent) {
+                        delay(900L)
+                    }
+                    smartSyncEngine.refreshUiState(active.id, settings)
+                    withContext(Dispatchers.IO) {
+                        SmartSyncWorker.scheduleOrUpdate(getApplication(), settings)
+                    }
+
+                    // Silent Smart Sync check: ONLY syncs content types that are missing locally or past
+                    // their configured refresh interval (0 network requests if everything is fresh!).
+                    runSmartSync(
+                        account = active,
+                        requestedTypes = SyncContentType.entries.toList(),
+                        triggerReason = SyncTriggerReason.APP_STARTUP
+                    )
+
+                    // Clean up old downloaded APKs after update & run automatic 6-hour update check
+                    delay(600L)
+                    checkForUpdatesOnLaunchIfNeeded()
                 }
-                _recentLiveChannels.value = withContext(Dispatchers.IO) { repository.getRecentLiveChannels() }
-                _lastWatchedLiveChannel.value = withContext(Dispatchers.IO) { repository.getLastWatchedLiveChannel() }
-
-                // Initialize player with buffer setting
-                playerWrapper.initPlayer(settings.bufferSize)
-
-                // 1. Instant Startup: Load all existing cached categories & pages from Room immediately
-                loadInitialPagesFromRoom(active)
-
-                // 2. Refresh Smart Sync UI timestamps & schedule unique periodic WorkManager job
-                smartSyncEngine.refreshUiState(active.id, settings)
-                SmartSyncWorker.scheduleOrUpdate(getApplication(), settings)
-
-                // 3. Silent Smart Sync check: ONLY syncs content types that are missing locally or past
-                //    their configured refresh interval (0 network requests if everything is fresh!).
-                runSmartSync(
-                    account = active,
-                    requestedTypes = SyncContentType.entries.toList(),
-                    triggerReason = SyncTriggerReason.APP_STARTUP
-                )
-
-                // Clean up old downloaded APKs after update & run automatic 6-hour update check
-                checkForUpdatesOnLaunchIfNeeded()
             } catch (oom: OutOfMemoryError) {
                 handleOom(oom, "Initial loading out of memory")
             } catch (e: Exception) {
@@ -427,7 +452,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
 
-    private suspend fun loadInitialPagesFromRoom(account: Account) = withContext(Dispatchers.IO) {
+    private suspend fun loadInitialPagesFromRoom(account: Account): Boolean = withContext(Dispatchers.IO) {
         try {
             val order = _userSettings.value.liveChannelOrder
             val movieCats = repository.getCategories(account.id, MediaType.MOVIE)
@@ -483,6 +508,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
             val lCount = repository.countMedia(account.id, "LIVE", liveCatFilter, liveQueryFilter, 0.0, "All", liveQualityFilter)
 
             if (initialMovies.isNotEmpty() || initialSeries.isNotEmpty() || initialLive.isNotEmpty() || mCount > 0 || sCount > 0 || lCount > 0) {
+                // Emit primary content immediately so Home/Movies/Series/Live render without delay
                 _movieCategories.value = movieCats
                 _seriesCategories.value = seriesCats
                 _liveCategories.value = liveCats
@@ -496,32 +522,44 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                 _liveStreams.value = initialLive
                 totalLiveCount.value = lCount
 
-                // Feature 1 & Feature 2: Load Latest 20 Movies & Series per category + Available Release Years
-                val latestMoviesCat = repository.getLatestByCategory(account.id, "MOVIE", movieCatFilter, 20)
-                val latestSeriesCat = repository.getLatestByCategory(account.id, "SERIES", seriesCatFilter, 20)
-                _latestMoviesForCategory.value = latestMoviesCat
-                _latestSeriesForCategory.value = latestSeriesCat
-                _latestMoviesByCategoryMap.value = repository.getLatestForAllCategories(account.id, "MOVIE", movieCats, 20)
-                _latestSeriesByCategoryMap.value = repository.getLatestForAllCategories(account.id, "SERIES", seriesCats, 20)
-                _availableMovieYears.value = repository.getAvailableYears(account.id, "MOVIE", movieCatFilter)
-                _availableSeriesYears.value = repository.getAvailableYears(account.id, "SERIES", seriesCatFilter)
-
-                _favorites.value = repository.getFavorites(order, account.id)
                 moviesLoadedAccountId = account.id
                 seriesLoadedAccountId = account.id
                 liveLoadedAccountId = account.id
-
                 _isLoading.value = false
+
+                // Load secondary category-latest maps and filter years asynchronously off the startup critical path
+                secondaryCatalogJob?.cancel()
+                secondaryCatalogJob = viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val latestMoviesCat = repository.getLatestByCategory(account.id, "MOVIE", movieCatFilter, 20)
+                        val latestSeriesCat = repository.getLatestByCategory(account.id, "SERIES", seriesCatFilter, 20)
+                        _latestMoviesForCategory.value = latestMoviesCat
+                        _latestSeriesForCategory.value = latestSeriesCat
+                        _availableMovieYears.value = repository.getAvailableYears(account.id, "MOVIE", movieCatFilter)
+                        _availableSeriesYears.value = repository.getAvailableYears(account.id, "SERIES", seriesCatFilter)
+                        _latestMoviesByCategoryMap.value = repository.getLatestForAllCategories(account.id, "MOVIE", movieCats, 20)
+                        _latestSeriesByCategoryMap.value = repository.getLatestForAllCategories(account.id, "SERIES", seriesCats, 20)
+                        _favorites.value = repository.getFavorites(order, account.id)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                true
             } else if (account.isDemo) {
                 loadDemoDataFallback()
+                true
             } else {
                 moviesLoadedAccountId = null
                 seriesLoadedAccountId = null
                 liveLoadedAccountId = null
                 _isLoading.value = false
+                false
             }
         } catch (e: Exception) {
             e.printStackTrace()
+            false
         }
     }
 
@@ -3253,6 +3291,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         val urlToPlay = channel.streamUrl.trim()
+        playerWrapper.initPlayer(_userSettings.value.bufferSize)
         playerWrapper.play(
             url = urlToPlay,
             startPositionMs = 0L,
@@ -3331,6 +3370,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
         episode: Episode? = null,
         startFromBeginning: Boolean = false
     ) {
+        playerWrapper.initPlayer(_userSettings.value.bufferSize)
         _isLiveMiniPlayerActive.value = false
         if (mediaItem.type == MediaType.LIVE && episode == null) {
             _activeLiveChannel.value = mediaItem

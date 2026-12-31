@@ -60,4 +60,42 @@ class KrasImprovementsTest {
         assertEquals(1.0f, wrapper.playbackSpeed.value, 0.001f)
         assertTrue(wrapper.errorMessage.value == null)
     }
+
+    @Test
+    fun `exoPlayerWrapper computes staggered reconnect backoff and clamps subtitle settings`() {
+        assertEquals(800L, ExoPlayerWrapper.computeReconnectDelayMs(1))
+        assertEquals(1_800L, ExoPlayerWrapper.computeReconnectDelayMs(2))
+        assertEquals(3_200L, ExoPlayerWrapper.computeReconnectDelayMs(3))
+
+        assertEquals(-5_000L, ExoPlayerWrapper.clampSubtitleSyncOffsetMs(-9_000L))
+        assertEquals(5_000L, ExoPlayerWrapper.clampSubtitleSyncOffsetMs(9_000L))
+        assertEquals(250L, ExoPlayerWrapper.clampSubtitleSyncOffsetMs(250L))
+
+        assertEquals(0.75f, ExoPlayerWrapper.clampSubtitleFontScale(0.2f), 0.001f)
+        assertEquals(1.50f, ExoPlayerWrapper.clampSubtitleFontScale(3.0f), 0.001f)
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val wrapper = ExoPlayerWrapper(context)
+        wrapper.adjustSubtitleSyncOffset(250L)
+        wrapper.adjustSubtitleSyncOffset(250L)
+        assertEquals(500L, wrapper.subtitleStyle.value.syncOffsetMs)
+        wrapper.resetSubtitleSyncOffset()
+        assertEquals(0L, wrapper.subtitleStyle.value.syncOffsetMs)
+    }
+
+    @Test
+    fun `episode watch status resolves unwatched in-progress and watched thresholds`() {
+        assertEquals(
+            com.example.ui.screens.EpisodeWatchStatus.UNWATCHED,
+            com.example.ui.screens.resolveEpisodeWatchStatus(0.0f)
+        )
+        assertEquals(
+            com.example.ui.screens.EpisodeWatchStatus.IN_PROGRESS,
+            com.example.ui.screens.resolveEpisodeWatchStatus(0.45f)
+        )
+        assertEquals(
+            com.example.ui.screens.EpisodeWatchStatus.WATCHED,
+            com.example.ui.screens.resolveEpisodeWatchStatus(0.92f)
+        )
+    }
 }

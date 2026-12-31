@@ -444,10 +444,10 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) KrasRed.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.06f))
+                                    .background(if (isSelected) LuxuryGoldBadgeBg else OledSurface)
                                     .border(
                                         1.dp,
-                                        if (isSelected) KrasRed else Color.Transparent,
+                                        if (isSelected) LuxuryGold else OledHairline,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -460,7 +460,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = orderOption.label,
-                                    color = Color.White,
+                                    color = if (isSelected) LuxuryGold else Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
@@ -471,7 +471,7 @@ fun SettingsScreen(
                                         onUpdateSettings(userSettings.copy(liveChannelOrder = orderOption))
                                     },
                                     colors = RadioButtonDefaults.colors(
-                                        selectedColor = KrasRedBright,
+                                        selectedColor = LuxuryGold,
                                         unselectedColor = TextSecondary
                                     )
                                 )

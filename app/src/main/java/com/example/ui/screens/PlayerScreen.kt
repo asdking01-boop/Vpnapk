@@ -294,6 +294,8 @@ fun PlayerScreen(
     val selectedAudioTrack by playerWrapper.selectedAudioTrack.collectAsState()
     val availableSubtitleTracks by playerWrapper.availableSubtitleTracks.collectAsState()
     val selectedSubtitleTrack by playerWrapper.selectedSubtitleTrack.collectAsState()
+    val subtitleStyle by playerWrapper.subtitleStyle.collectAsState()
+    val reconnectAttempt by playerWrapper.reconnectAttempt.collectAsState()
     val playbackSpeed by playerWrapper.playbackSpeed.collectAsState()
 
     val effectiveQualityString = remember(detectedQualityBadge, episode?.quality, mediaItem.quality, mediaItem.resolution) {
@@ -336,10 +338,10 @@ fun PlayerScreen(
         }
     }
 
-    // Resolve Next Episode for Netflix-style Auto-Play Up Next card
-    val nextEpisode: Episode? = remember(seriesDetails, episode, mediaItem.type) {
+    // Resolve Previous & Next Episodes for effortless binge navigation and Auto-Play Up Next card
+    val (previousEpisode, nextEpisode) = remember(seriesDetails, episode, mediaItem.type) {
         if (mediaItem.type != MediaType.SERIES || episode == null) {
-            null
+            Pair<Episode?, Episode?>(null, null)
         } else {
             val allEps = seriesDetails?.seasons
                 ?.sortedBy { it.seasonNumber }
@@ -349,7 +351,9 @@ fun PlayerScreen(
                 it.id == episode.id ||
                     (it.seasonNumber == episode.seasonNumber && it.episodeNum == episode.episodeNum)
             }
-            if (idx >= 0 && idx + 1 < allEps.size) allEps[idx + 1] else null
+            val prev = if (idx > 0) allEps[idx - 1] else null
+            val next = if (idx >= 0 && idx + 1 < allEps.size) allEps[idx + 1] else null
+            Pair(prev, next)
         }
     }
     var upNextDismissedForEpId by remember(episode?.id) { mutableStateOf<String?>(null) }
@@ -394,8 +398,8 @@ fun PlayerScreen(
         }
     }
 
-    // Delayed small red spinner: only shown if preparation takes > 600ms (or mid-stream buffering > 350ms),
-    // and removed immediately when the first video frame is rendered.
+    // Delayed minimal gold spinner: only shown if preparation > 500ms or mid-stream buffering > 350ms,
+    // and removed immediately when the first video frame renders.
     var showDelayedSpinner by remember { mutableStateOf(false) }
 
     LaunchedEffect(playerUiState, hasRenderedFirstFrame, mediaItem.id, episode?.id) {
@@ -405,7 +409,7 @@ fun PlayerScreen(
             }
             playerUiState == PlayerUiState.PREPARING && !hasRenderedFirstFrame -> {
                 showDelayedSpinner = false
-                delay(600L)
+                delay(500L)
                 showDelayedSpinner = true
             }
             playerUiState == PlayerUiState.BUFFERING -> {
@@ -434,7 +438,10 @@ fun PlayerScreen(
             if (playerWrapper.playerUiState.value == PlayerUiState.PREPARING &&
                 !playerWrapper.hasRenderedFirstFrame.value
             ) {
-                playerWrapper.failWithError("Stream connection timed out. Please try again.")
+                playerWrapper.failWithError(
+                    if (isArabic) "انتهت مهلة الاتصال بالبث. يرجى المحاولة مجدداً."
+                    else "Stream connection timed out. Please try again."
+                )
             }
         }
     }
@@ -498,26 +505,14 @@ fun PlayerScreen(
         }
     }
 
-    // Gentle breathing red glow for the center Play/Pause button
-    val glowTransition = rememberInfiniteTransition(label = "player_red_glow")
-    val glowPulse by glowTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-
     // Subtle fade-in of the video surface when the first video frame is rendered
     val firstFrameShutterAlpha by animateFloatAsState(
         targetValue = if (hasRenderedFirstFrame) 0f else 1f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "first_frame_shutter_alpha"
     )
 
-    val isSpinnerVisible = showDelayedSpinner &&
+    val isSpinnerVisible = (showDelayedSpinner || reconnectAttempt > 0) &&
         playerUiState != PlayerUiState.ERROR &&
         (playerUiState == PlayerUiState.PREPARING || playerUiState == PlayerUiState.BUFFERING || (isBuffering && !hasRenderedFirstFrame))
 
@@ -684,8 +679,6 @@ fun PlayerScreen(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Optional Ambient Cinema Mode backdrop (soft artwork-derived theater lighting;
-            // never captures protected video surfaces or interferes with hardware decoding)
             AmbientCinemaBackdrop(
                 enabled = userSettings.ambientCinemaModeEnabled,
                 intensity = userSettings.ambientCinemaIntensity,
@@ -712,6 +705,26 @@ fun PlayerScreen(
                         playerView.player = boundPlayer
                     }
                     playerView.resizeMode = effectiveResizeMode
+                    playerView.subtitleView?.let { subView ->
+                        val edgeType = when (subtitleStyle.edgePreset) {
+                            com.example.player.SubtitleEdgePreset.OUTLINE -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                            com.example.player.SubtitleEdgePreset.SHADOW -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                        }
+                        subView.setApplyEmbeddedStyles(false)
+                        subView.setStyle(
+                            androidx.media3.ui.CaptionStyleCompat(
+                                subtitleStyle.colorPreset.argb,
+                                subtitleStyle.backgroundPreset.argb,
+                                android.graphics.Color.TRANSPARENT,
+                                edgeType,
+                                android.graphics.Color.BLACK,
+                                null
+                            )
+                        )
+                        subView.setFractionalTextSize(
+                            androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitleStyle.fontScale
+                        )
+                    }
                 },
                 modifier = if (isFullscreen) {
                     Modifier.fillMaxSize()
@@ -742,7 +755,7 @@ fun PlayerScreen(
             )
         }
 
-        // 2. Small Elegant Red Spinner directly over the video surface (shown only if preparation > 600ms or mid-stream buffering > 350ms)
+        // 2. Minimal Luxury Gold Spinner + Auto-Reconnect Status Pill
         AnimatedVisibility(
             visible = isSpinnerVisible,
             enter = fadeIn(tween(180)),
@@ -751,15 +764,41 @@ fun PlayerScreen(
                 .align(Alignment.Center)
                 .testTag("player_loading_spinner")
         ) {
-            CircularProgressIndicator(
-                color = KrasRed,
-                trackColor = Color.White.copy(alpha = 0.14f),
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(38.dp)
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CircularProgressIndicator(
+                    color = LuxuryGold,
+                    trackColor = Color.White.copy(alpha = 0.14f),
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(38.dp)
+                )
+                if (reconnectAttempt > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xD90E0E0E))
+                            .border(0.8.dp, LuxuryGold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = if (isArabic) {
+                                "جاري إعادة الاتصال ($reconnectAttempt/${ExoPlayerWrapper.MAX_AUTO_RETRIES})..."
+                            } else {
+                                "Reconnecting ($reconnectAttempt/${ExoPlayerWrapper.MAX_AUTO_RETRIES})..."
+                            },
+                            color = LuxuryGold,
+                            fontSize = 11.5.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
 
-        // 3. Minimal In-Player Error State with Retry Button (inside the same player screen)
+        // 3. Minimal In-Player Error State with Gold Retry Button
         AnimatedVisibility(
             visible = playerUiState == PlayerUiState.ERROR,
             enter = fadeIn(tween(220)),
@@ -778,11 +817,11 @@ fun PlayerScreen(
                 Icon(
                     imageVector = Icons.Default.ErrorOutline,
                     contentDescription = "Playback Error",
-                    tint = KrasRedBright,
-                    modifier = Modifier.size(36.dp)
+                    tint = LuxuryGold,
+                    modifier = Modifier.size(38.dp)
                 )
                 Text(
-                    text = errorMessage ?: "Unable to play this stream right now.",
+                    text = errorMessage ?: if (isArabic) "تعذر تشغيل هذا البث حالياً." else "Unable to play this stream right now.",
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 14.sp,
                     fontFamily = PlusJakartaSansFontFamily,
@@ -839,28 +878,28 @@ fun PlayerScreen(
                     .fillMaxSize()
                     .drawWithCache {
                         val topScrim = Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.86f),
+                            0.0f to Color.Black.copy(alpha = 0.88f),
                             0.26f to Color.Black.copy(alpha = 0.28f),
-                            0.50f to Color.Black.copy(alpha = 0.35f),
-                            0.74f to Color.Black.copy(alpha = 0.45f),
-                            1.0f to Color.Black.copy(alpha = 0.92f)
+                            0.50f to Color.Black.copy(alpha = 0.34f),
+                            0.74f to Color.Black.copy(alpha = 0.44f),
+                            1.0f to Color.Black.copy(alpha = 0.94f)
                         )
-                        val ambientRedGlow = Brush.radialGradient(
+                        val ambientGoldGlow = Brush.radialGradient(
                             colors = listOf(
-                                KrasRed.copy(alpha = 0.14f),
+                                LuxuryGold.copy(alpha = 0.08f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
-                            radius = size.minDimension * 0.55f
+                            radius = size.minDimension * 0.52f
                         )
                         onDrawBehind {
                             drawRect(topScrim)
-                            drawRect(ambientRedGlow)
+                            drawRect(ambientGoldGlow)
                         }
                     }
             ) {
                 // =========================================================================
-                // TOP CONTROL BAR: Back | KRAS TV Logo + Title & Specs | Fit | Cast | CC | Rotation | Fullscreen
+                // TOP CONTROL BAR: Back | KRAS TV Logo + Title & Specs | Fit | Sleep | Lock | PiP | Cast | CC | Rotation | Fullscreen
                 // =========================================================================
                 BoxWithConstraints(
                     modifier = Modifier
@@ -877,7 +916,7 @@ fun PlayerScreen(
                         isUltraCompact -> 10.dp
                         else -> 14.dp
                     }
-                    val topBarVerticalPadding = if (isWideToolbar) 14.dp else 14.dp
+                    val topBarVerticalPadding = 14.dp
 
                     val backBtnSize = when {
                         isWideToolbar -> 42.dp
@@ -944,22 +983,20 @@ fun PlayerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Left Brand Group: Back Button + KRAS TV Custom Logo (unweighted so logo never wraps or clips)
+                        // Left Brand Group: Back to Details/Previous + KRAS TV Wordmark
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(leftSpacing)
                         ) {
-                            // Back Arrow Button
                             PlayerGlassIconButton(
                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = if (isArabic) "العودة للتفاصيل" else "Back to Details",
                                 onClick = onClose,
                                 size = backBtnSize,
                                 iconSize = backIconSize,
                                 modifier = Modifier.testTag("player_back_button")
                             )
 
-                            // KRAS TV Custom Wordmark Logo
                             KrasLogo(
                                 height = logoHeight,
                                 modifier = Modifier.testTag("player_kras_logo")
@@ -967,7 +1004,6 @@ fun PlayerScreen(
                         }
 
                         if (isWideToolbar) {
-                            // Wide / Landscape: Subtle Vertical Divider + Media Title & Resolution Badges
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -979,7 +1015,7 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .width(1.dp)
                                         .height(22.dp)
-                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .background(LuxuryGold.copy(alpha = 0.28f))
                                 )
 
                                 Column(
@@ -1005,10 +1041,10 @@ fun PlayerScreen(
                                         if (episode != null) {
                                             Text(
                                                 text = "S${episode.seasonNumber}:E${episode.episodeNum}",
-                                                color = KrasRedBright,
+                                                color = LuxuryGold,
                                                 fontSize = 10.sp,
                                                 fontFamily = OutfitFontFamily,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.ExtraBold
                                             )
                                         }
 
@@ -1022,14 +1058,14 @@ fun PlayerScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(4.dp))
-                                                    .background(Color.White.copy(alpha = 0.14f))
-                                                    .border(0.5.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(4.dp))
+                                                    .background(Color.White.copy(alpha = 0.12f))
+                                                    .border(0.5.dp, LuxuryGold.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 5.dp, vertical = 1.5.dp)
                                                     .testTag("player_real_resolution_overlay")
                                             ) {
                                                 Text(
                                                     text = realResolutionOverlay,
-                                                    color = Color.White,
+                                                    color = LuxuryGoldLight,
                                                     fontSize = 9.sp,
                                                     fontFamily = OutfitFontFamily,
                                                     fontWeight = FontWeight.SemiBold
@@ -1043,7 +1079,7 @@ fun PlayerScreen(
                             Spacer(modifier = Modifier.weight(1f).widthIn(min = 6.dp))
                         }
 
-                        // Right Side: Aspect Ratio (Fit/Fill/Zoom) | Cast | Subtitles / CC | Screen Rotation | Fullscreen
+                        // Right Side Quick Controls
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(rightSpacing)
@@ -1053,8 +1089,8 @@ fun PlayerScreen(
                                 modifier = Modifier
                                     .height(fitChipHeight)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color(0x9912141E))
-                                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
+                                    .background(Color(0xB30F0F0F))
+                                    .border(0.9.dp, LuxuryGold.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
                                     .liquidPressClickable {
                                         currentAspectRatio = when (currentAspectRatio) {
                                             AspectRatioMode.FIT -> AspectRatioMode.FILL
@@ -1074,7 +1110,7 @@ fun PlayerScreen(
                                     Icon(
                                         imageVector = Icons.Default.AspectRatio,
                                         contentDescription = "Aspect Ratio",
-                                        tint = Color.White,
+                                        tint = LuxuryGold,
                                         modifier = Modifier.size(fitIconSize)
                                     )
                                     Text(
@@ -1093,7 +1129,7 @@ fun PlayerScreen(
                                 }
                             }
 
-                            // Sleep Timer Button (with live active indicator)
+                            // Sleep Timer Button
                             val isSleepTimerActive = sleepTimerRemainingSec > 0 || sleepAtEndOfVideo
                             Box {
                                 PlayerGlassIconButton(
@@ -1112,7 +1148,7 @@ fun PlayerScreen(
                                             .padding(3.dp)
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(KrasRedBright)
+                                            .background(LuxuryGold)
                                     )
                                 }
                             }
@@ -1131,7 +1167,7 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_lock_button")
                             )
 
-                            // Picture-in-Picture Button (Android 8.0+ when wide enough)
+                            // Picture-in-Picture Button
                             if (onEnterPip != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isWideToolbar) {
                                 PlayerGlassIconButton(
                                     icon = Icons.Default.PictureInPictureAlt,
@@ -1149,7 +1185,7 @@ fun PlayerScreen(
                             // Cast Button
                             PlayerGlassIconButton(
                                 icon = Icons.Default.Cast,
-                                contentDescription = "Cast to Device",
+                                contentDescription = if (isArabic) "بث إلى التلفاز" else "Cast to Device",
                                 onClick = { showCastDialog = true },
                                 size = rightBtnSize,
                                 iconSize = rightIconSize,
@@ -1160,11 +1196,11 @@ fun PlayerScreen(
                             Box {
                                 PlayerGlassIconButton(
                                     icon = Icons.Default.Subtitles,
-                                    contentDescription = "Subtitles and Audio",
+                                    contentDescription = if (isArabic) "الصوت والترجمة" else "Subtitles and Audio",
                                     onClick = { showAudioSubtitleDialog = true },
                                     size = rightBtnSize,
                                     iconSize = rightIconSize,
-                                    isHighlighted = !selectedSubtitleTrack.isOff,
+                                    isHighlighted = !selectedSubtitleTrack.isOff || subtitleStyle.syncOffsetMs != 0L,
                                     modifier = Modifier.testTag("player_subtitles_button")
                                 )
                                 if (!selectedSubtitleTrack.isOff) {
@@ -1174,15 +1210,15 @@ fun PlayerScreen(
                                             .padding(3.dp)
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(KrasRedBright)
+                                            .background(LuxuryGold)
                                     )
                                 }
                             }
 
-                            // Screen Rotation Button (Manual Portrait & Landscape Switching inside player)
+                            // Screen Rotation Button
                             PlayerGlassIconButton(
                                 icon = Icons.Default.ScreenRotation,
-                                contentDescription = "Screen Rotation",
+                                contentDescription = if (isArabic) "تدوير الشاشة" else "Screen Rotation",
                                 onClick = { showRotationDialog = true },
                                 size = rightBtnSize,
                                 iconSize = rightIconSize,
@@ -1191,8 +1227,6 @@ fun PlayerScreen(
                             )
 
                             // Fullscreen / Exit Fullscreen Button
-                            // - Tapping Fullscreen immediately enters Landscape Fullscreen by default.
-                            // - Tapping Exit Fullscreen restores the original application orientation and layout.
                             PlayerGlassIconButton(
                                 icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                                 contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
@@ -1218,8 +1252,7 @@ fun PlayerScreen(
                 }
 
                 // =========================================================================
-                // CENTER PLAYER CONTROLS: 10s Rewind | Glowing Play/Pause | 10s Forward
-                // Hidden during initial preparation and while spinner is active so they never overlap
+                // CENTER PLAYER CONTROLS: [Prev Ep] | -10s | Luxury Gold Play/Pause | +10s | [Next Ep]
                 // =========================================================================
                 AnimatedVisibility(
                     visible = showCenterControls,
@@ -1231,13 +1264,24 @@ fun PlayerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 44.dp else 32.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 26.dp else 18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Left: Smooth 10-Second Rewind Button
+                            // Previous Episode button (when watching a series with a prior episode)
+                            if (previousEpisode != null && onPlayEpisode != null) {
+                                CenterSeekButton(
+                                    icon = Icons.Default.SkipPrevious,
+                                    contentDescription = if (isArabic) "الحلقة السابقة" else "Previous Episode",
+                                    enabled = true,
+                                    onClick = { onPlayEpisode(previousEpisode) },
+                                    modifier = Modifier.testTag("player_prev_episode_button")
+                                )
+                            }
+
+                            // 10-Second Rewind Button
                             CenterSeekButton(
                                 icon = Icons.Default.Replay10,
-                                contentDescription = "Rewind 10 seconds",
+                                contentDescription = if (isArabic) "رجوع 10 ثوانٍ" else "Rewind 10 seconds",
                                 enabled = isSeekable,
                                 onClick = {
                                     lastSeekInteractionTick++
@@ -1247,26 +1291,25 @@ fun PlayerScreen(
                                             seekFeedbackText = "-10s"
                                         }
                                         SeekResult.NotSeekable -> {
-                                            seekFeedbackText = "Seeking not supported"
+                                            seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                         }
                                     }
                                 },
                                 modifier = Modifier.testTag("player_rewind_button")
                             )
 
-                            // Center: Large Circular Play/Pause Button with Dark Translucent Glass & Red Glowing Border
+                            // Center: Large Luxury Gold Play/Pause Circle
                             CenterPlayPauseButton(
                                 isPlaying = isPlaying,
                                 isEnded = playerUiState == PlayerUiState.ENDED,
-                                glowPulse = glowPulse,
                                 onClick = { playerWrapper.togglePlayPause() },
                                 modifier = Modifier.testTag("player_play_pause_button")
                             )
 
-                            // Right: Smooth 10-Second Forward Button
+                            // 10-Second Forward Button
                             CenterSeekButton(
                                 icon = Icons.Default.Forward10,
-                                contentDescription = "Forward 10 seconds",
+                                contentDescription = if (isArabic) "تقديم 10 ثوانٍ" else "Forward 10 seconds",
                                 enabled = isSeekable,
                                 onClick = {
                                     lastSeekInteractionTick++
@@ -1276,15 +1319,26 @@ fun PlayerScreen(
                                             seekFeedbackText = "+10s"
                                         }
                                         SeekResult.NotSeekable -> {
-                                            seekFeedbackText = "Seeking not supported"
+                                            seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                         }
                                     }
                                 },
                                 modifier = Modifier.testTag("player_forward_button")
                             )
+
+                            // Next Episode button (when watching a series with a next episode)
+                            if (nextEpisode != null && onPlayEpisode != null) {
+                                CenterSeekButton(
+                                    icon = Icons.Default.SkipNext,
+                                    contentDescription = if (isArabic) "الحلقة التالية" else "Next Episode",
+                                    enabled = true,
+                                    onClick = { onPlayEpisode(nextEpisode) },
+                                    modifier = Modifier.testTag("player_next_episode_button")
+                                )
+                            }
                         }
 
-                        // Subtle seek feedback pill (-10s / +10s)
+                        // Subtle gold seek feedback pill (-10s / +10s)
                         AnimatedVisibility(
                             visible = seekFeedbackText != null,
                             enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.85f),
@@ -1312,7 +1366,7 @@ fun PlayerScreen(
                 }
 
                 // =========================================================================
-                // BOTTOM PANEL: Live Channel Strip (optional) + Timeline + 4 Equal Pill Buttons
+                // BOTTOM PANEL: Live Channel Strip (optional) + Gold Timeline + 4 Equal Pill Buttons
                 // =========================================================================
                 Column(
                     modifier = Modifier
@@ -1336,19 +1390,16 @@ fun PlayerScreen(
                                         .clip(RoundedCornerShape(50))
                                         .background(
                                             if (isSelected) {
-                                                Brush.horizontalGradient(listOf(KrasRed, KrasRedDark))
+                                                Brush.horizontalGradient(listOf(LuxuryGoldLight, LuxuryGold, LuxuryGoldDeep))
                                             } else {
                                                 Brush.horizontalGradient(
-                                                    listOf(
-                                                        Color(0x99141824),
-                                                        Color(0x990D1018)
-                                                    )
+                                                    listOf(Color(0xB3121212), Color(0xCC0A0A0A))
                                                 )
                                             }
                                         )
                                         .border(
-                                            width = 1.dp,
-                                            color = if (isSelected) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.16f),
+                                            width = 0.9.dp,
+                                            color = if (isSelected) LuxuryGoldLight else OledHairline,
                                             shape = RoundedCornerShape(50)
                                         )
                                         .clickable { onSwitchChannel(ch) }
@@ -1361,15 +1412,15 @@ fun PlayerScreen(
                                             modifier = Modifier
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(Color.White)
+                                                .background(KrasOnGold)
                                         )
                                     }
                                     Text(
                                         text = ch.name,
-                                        color = Color.White,
+                                        color = if (isSelected) KrasOnGold else Color.White,
                                         fontSize = 11.sp,
                                         fontFamily = OutfitFontFamily,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                                         maxLines = 1
                                     )
                                 }
@@ -1377,7 +1428,7 @@ fun PlayerScreen(
                         }
                     }
 
-                    // PLAYBACK TIMELINE: Current Time | Thin Red Progress Bar + Smooth Circular Handle | Total Duration
+                    // PLAYBACK TIMELINE: Current Time | Luxury Gold Progress Bar + Smooth Circular Handle | Total Duration
                     val actualDuration = duration.coerceAtLeast(0L)
                     val hasKnownDuration = actualDuration > 0L
                     val canSeek = isSeekable && hasKnownDuration
@@ -1405,7 +1456,6 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Current playback time on the left
                         Text(
                             text = formatTime(displayedTimeMs),
                             color = Color.White,
@@ -1415,7 +1465,6 @@ fun PlayerScreen(
                             modifier = Modifier.widthIn(min = 44.dp)
                         )
 
-                        // Interactive 48dp touch-target progress bar supporting both tapping and dragging
                         val thumbScale by animateFloatAsState(
                             targetValue = if (isScrubbing) 1.35f else 1.0f,
                             animationSpec = spring(stiffness = Spring.StiffnessMedium),
@@ -1446,13 +1495,13 @@ fun PlayerScreen(
                                         onTap = { offset ->
                                             lastSeekInteractionTick++
                                             if (!canSeek || size.width <= 0) {
-                                                seekFeedbackText = "Seeking not supported"
+                                                seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                                 return@detectTapGestures
                                             }
                                             val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
                                             scrubFraction = frac
                                             if (playerWrapper.seekToFraction(frac) is SeekResult.NotSeekable) {
-                                                seekFeedbackText = "Seeking not supported"
+                                                seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                             }
                                         }
                                     )
@@ -1462,7 +1511,7 @@ fun PlayerScreen(
                                         onDragStart = { offset ->
                                             lastSeekInteractionTick++
                                             if (!canSeek || size.width <= 0) {
-                                                seekFeedbackText = "Seeking not supported"
+                                                seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                                 return@detectHorizontalDragGestures
                                             }
                                             isScrubbing = true
@@ -1488,7 +1537,7 @@ fun PlayerScreen(
                                             playerWrapper.setScrubbing(false)
                                             isScrubbing = false
                                             if (result is SeekResult.NotSeekable) {
-                                                seekFeedbackText = "Seeking not supported"
+                                                seekFeedbackText = if (isArabic) "التقديم غير مدعوم" else "Seeking not supported"
                                             }
                                         },
                                         onDragCancel = {
@@ -1501,19 +1550,19 @@ fun PlayerScreen(
                                     val trackHeight = 4.dp.toPx()
                                     val trackRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
                                     val activeGrad = Brush.horizontalGradient(
-                                        colors = listOf(KrasRedDark, KrasRed, KrasRedBright)
+                                        colors = listOf(LuxuryGoldDeep, LuxuryGold, LuxuryGoldLight)
                                     )
                                     onDrawBehind {
                                         val cy = size.height / 2f
                                         val trackTop = cy - trackHeight / 2f
                                         // Inactive track
                                         drawRoundRect(
-                                            color = Color.White.copy(alpha = 0.24f),
+                                            color = Color.White.copy(alpha = 0.22f),
                                             topLeft = Offset(0f, trackTop),
                                             size = androidx.compose.ui.geometry.Size(size.width, trackHeight),
                                             cornerRadius = trackRadius
                                         )
-                                        // Active red progress indicator
+                                        // Active Luxury Gold progress indicator
                                         val activeWidth = (size.width * smoothFraction).coerceIn(0f, size.width)
                                         if (activeWidth > 0f) {
                                             drawRoundRect(
@@ -1525,22 +1574,20 @@ fun PlayerScreen(
                                         }
                                         if (canSeek || mediaItem.type != MediaType.LIVE) {
                                             val handleAlpha = if (canSeek) 1f else 0.45f
-                                            // Subtle red glow halo around circular seek handle
                                             val thumbX = activeWidth.coerceIn(6.dp.toPx(), (size.width - 6.dp.toPx()).coerceAtLeast(6.dp.toPx()))
                                             drawCircle(
-                                                color = KrasRed.copy(alpha = 0.42f * handleAlpha),
+                                                color = LuxuryGold.copy(alpha = 0.38f * handleAlpha),
                                                 radius = 10.dp.toPx() * thumbScale,
                                                 center = Offset(thumbX, cy)
                                             )
-                                            // Crisp circular seek handle with white core & red rim
                                             drawCircle(
-                                                color = KrasRedBright.copy(alpha = handleAlpha),
+                                                color = LuxuryGold.copy(alpha = handleAlpha),
                                                 radius = 6.5.dp.toPx() * thumbScale,
                                                 center = Offset(thumbX, cy)
                                             )
                                             drawCircle(
                                                 color = Color.White.copy(alpha = handleAlpha),
-                                                radius = 3.dp.toPx() * thumbScale,
+                                                radius = 2.8.dp.toPx() * thumbScale,
                                                 center = Offset(thumbX, cy)
                                             )
                                         }
@@ -1548,26 +1595,26 @@ fun PlayerScreen(
                                 }
                         )
 
-                        // Total duration on the right (or LIVE badge if live stream has no fixed duration)
+                        // Total duration on the right (or Gold LIVE badge for unbounded live stream)
                         if (mediaItem.type == MediaType.LIVE && !hasKnownDuration) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(KrasRed.copy(alpha = 0.22f))
-                                    .border(0.8.dp, KrasRedBright.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                                    .background(LuxuryGoldBadgeBg)
+                                    .border(0.8.dp, LuxuryGold.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(KrasRedBright)
+                                        .background(LuxuryGold)
                                 )
                                 Text(
-                                    text = "LIVE",
-                                    color = Color.White,
+                                    text = if (isArabic) "مباشر" else "LIVE",
+                                    color = LuxuryGold,
                                     fontSize = 10.sp,
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.ExtraBold
@@ -1586,22 +1633,25 @@ fun PlayerScreen(
                     }
 
                     // =====================================================================
-                    // BOTTOM SETTINGS BAR: 4 Equally Sized Rounded Pill Buttons
-                    // 1. Speed (1.0x) | 2. Quality (Auto) | 3. Download | 4. Playlist/Episodes
+                    // BOTTOM SETTINGS BAR: 4 Equally Sized Luxury Black & Gold Pill Buttons
+                    // 1. Speed | 2. Quality | 3. Download | 4. Episodes / Channels / Playlist
                     // =====================================================================
-                    val qualityPillLabel = remember(selectedVariant, realResolutionOverlay) {
+                    val qualityPillLabel = remember(selectedVariant, realResolutionOverlay, isArabic) {
                         if (selectedVariant.label.equals("Auto", ignoreCase = true) && realResolutionOverlay.isNotBlank()) {
-                            "Auto (${realResolutionOverlay.substringBefore(" ")})"
+                            val autoWord = if (isArabic) "تلقائي" else "Auto"
+                            "$autoWord (${realResolutionOverlay.substringBefore(" ")})"
+                        } else if (selectedVariant.label.equals("Auto", ignoreCase = true)) {
+                            if (isArabic) "تلقائي" else "Auto"
                         } else {
                             selectedVariant.label
                         }
                     }
 
-                    val playlistPillLabel = remember(mediaItem.type) {
+                    val playlistPillLabel = remember(mediaItem.type, isArabic) {
                         when (mediaItem.type) {
-                            MediaType.SERIES -> "Episodes"
-                            MediaType.LIVE -> "Channels"
-                            MediaType.MOVIE -> "Playlist"
+                            MediaType.SERIES -> if (isArabic) "الحلقات" else "Episodes"
+                            MediaType.LIVE -> if (isArabic) "القنوات" else "Channels"
+                            MediaType.MOVIE -> if (isArabic) "القائمة" else "Playlist"
                         }
                     }
 
@@ -1610,7 +1660,6 @@ fun PlayerScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 1. Playback Speed Pill Button
                         BottomSettingPillButton(
                             icon = Icons.Default.Speed,
                             label = "${playbackSpeed}x",
@@ -1621,7 +1670,6 @@ fun PlayerScreen(
                                 .testTag("player_speed_button")
                         )
 
-                        // 2. Video Quality Pill Button
                         BottomSettingPillButton(
                             icon = Icons.Default.HighQuality,
                             label = qualityPillLabel,
@@ -1632,10 +1680,9 @@ fun PlayerScreen(
                                 .testTag("player_quality_button")
                         )
 
-                        // 3. Download Pill Button
                         BottomSettingPillButton(
                             icon = Icons.Default.FileDownload,
-                            label = "Download",
+                            label = if (isArabic) "تنزيل" else "Download",
                             onClick = {
                                 if (mediaItem.type == MediaType.LIVE) {
                                     Toast.makeText(
@@ -1647,7 +1694,7 @@ fun PlayerScreen(
                                     onDownloadClick()
                                     Toast.makeText(
                                         context,
-                                        "Added \"${episode?.title ?: mediaItem.name}\" to Downloads",
+                                        if (isArabic) "تمت الإضافة إلى التنزيلات" else "Added \"${episode?.title ?: mediaItem.name}\" to Downloads",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -1657,7 +1704,6 @@ fun PlayerScreen(
                                 .testTag("player_download_button")
                         )
 
-                        // 4. Playlist / Episodes Pill Button
                         BottomSettingPillButton(
                             icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                             label = playlistPillLabel,
@@ -1680,7 +1726,7 @@ fun PlayerScreen(
                 .padding(top = 68.dp)
         )
 
-        // Active Sleep Timer Countdown Badge (shown at top when controls are visible)
+        // Active Sleep Timer Countdown Badge
         AnimatedVisibility(
             visible = !isScreenLocked && controlsVisible && (sleepTimerRemainingSec > 0 || sleepAtEndOfVideo),
             enter = fadeIn(tween(180)),
@@ -1695,8 +1741,8 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xCC12141E))
-                    .border(1.dp, KrasRedBright.copy(alpha = 0.65f), RoundedCornerShape(50))
+                    .background(Color(0xD90E0E0E))
+                    .border(1.dp, LuxuryGold.copy(alpha = 0.65f), RoundedCornerShape(50))
                     .clickable { showSleepTimerDialog = true }
                     .padding(horizontal = 12.dp, vertical = 5.dp)
                     .testTag("player_sleep_timer_badge")
@@ -1704,7 +1750,7 @@ fun PlayerScreen(
                 Icon(
                     imageVector = Icons.Default.Bedtime,
                     contentDescription = null,
-                    tint = KrasRedBright,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
@@ -1737,8 +1783,8 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xD910121A))
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                    .background(Color(0xE60B0B0B))
+                    .border(1.dp, LuxuryGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Icon(
@@ -1748,12 +1794,12 @@ fun PlayerScreen(
                         else -> Icons.AutoMirrored.Filled.VolumeUp
                     },
                     contentDescription = null,
-                    tint = KrasRedBright,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(20.dp)
                 )
                 LinearProgressIndicator(
                     progress = { gestureHudPercent.coerceIn(0f, 1f) },
-                    color = KrasRedBright,
+                    color = LuxuryGold,
                     trackColor = Color.White.copy(alpha = 0.2f),
                     modifier = Modifier
                         .width(110.dp)
@@ -1792,8 +1838,8 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xCC12141E))
-                    .border(1.dp, KrasRedBright.copy(alpha = 0.7f), RoundedCornerShape(50))
+                    .background(Color(0xD90E0E0E))
+                    .border(1.dp, LuxuryGold.copy(alpha = 0.75f), RoundedCornerShape(50))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Icon(
@@ -1803,7 +1849,7 @@ fun PlayerScreen(
                         else -> if (isPlaying) Icons.Default.PlayArrow else Icons.Default.Pause
                     },
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(22.dp)
                 )
                 if (doubleTapSide == "LEFT" || doubleTapSide == "RIGHT") {
@@ -1818,7 +1864,7 @@ fun PlayerScreen(
             }
         }
 
-        // Floating Screen Lock Unlock Pill (appears on tap when Screen Lock is active)
+        // Floating Screen Lock Unlock Pill
         AnimatedVisibility(
             visible = isScreenLocked && showUnlockHint,
             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
@@ -1833,8 +1879,8 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xE6141622))
-                    .border(1.2.dp, KrasRedBright, RoundedCornerShape(50))
+                    .background(Color(0xEB0E0E0E))
+                    .border(1.2.dp, LuxuryGold, RoundedCornerShape(50))
                     .clickable {
                         isScreenLocked = false
                         showUnlockHint = false
@@ -1846,7 +1892,7 @@ fun PlayerScreen(
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = KrasRedBright,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -1859,7 +1905,7 @@ fun PlayerScreen(
             }
         }
 
-        // Netflix-Style "Up Next Episode" Auto-Play Countdown Card
+        // Netflix-Style "Up Next Episode" Auto-Play Countdown Card (Pure Black & Luxury Gold)
         AnimatedVisibility(
             visible = isNearEpisodeEnd && nextEpisode != null && onPlayEpisode != null,
             enter = fadeIn(tween(240)) + slideInVertically(initialOffsetY = { it / 2 }),
@@ -1878,8 +1924,8 @@ fun PlayerScreen(
                     modifier = Modifier
                         .widthIn(min = 240.dp, max = 310.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xEB10121B))
-                        .border(1.dp, KrasRedBright.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                        .background(Color(0xF20D0D0D))
+                        .border(1.dp, LuxuryGold.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -1889,7 +1935,7 @@ fun PlayerScreen(
                     ) {
                         Text(
                             text = if (isArabic) "الحلقة التالية خلال ${upNextCountdownSec}ث" else "Up Next in ${upNextCountdownSec}s",
-                            color = KrasRedBright,
+                            color = LuxuryGold,
                             fontSize = 11.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.ExtraBold
@@ -1921,7 +1967,7 @@ fun PlayerScreen(
 
                     LinearProgressIndicator(
                         progress = { ((10 - upNextCountdownSec) / 10f).coerceIn(0f, 1f) },
-                        color = KrasRedBright,
+                        color = LuxuryGold,
                         trackColor = Color.White.copy(alpha = 0.16f),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1960,7 +2006,7 @@ fun PlayerScreen(
             }
         }
 
-        // Screen Rotation Selector Overlay (Landscape – Horizontal Fullscreen / Portrait – Vertical Fullscreen)
+        // Screen Rotation Selector Overlay
         ScreenRotationSelectorOverlay(
             visible = showRotationDialog,
             selectedOrientation = fullscreenOrientation,
@@ -1976,7 +2022,7 @@ fun PlayerScreen(
     }
 
     // =========================================================================
-    // DIALOGS & SHEETS (Sleep Timer, Speed, Quality, Audio & Subtitles, Playlist/Episodes, Cast)
+    // LUXURY BLACK & GOLD DIALOGS (Sleep Timer, Speed, Quality, Audio & Subtitles, Playlist/Episodes, Cast)
     // =========================================================================
 
     // 0. Sleep Timer Dialog
@@ -1997,7 +2043,7 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Bedtime, contentDescription = null, tint = KrasRedBright)
+                    Icon(Icons.Default.Bedtime, contentDescription = null, tint = LuxuryGold)
                     Text(
                         text = if (isArabic) "مؤقت النوم" else "Sleep Timer",
                         color = Color.White,
@@ -2016,7 +2062,7 @@ fun PlayerScreen(
                             } else {
                                 "Time remaining: ${formatTime(sleepTimerRemainingSec * 1000L)}"
                             },
-                            color = KrasRedBright,
+                            color = LuxuryGold,
                             fontSize = 12.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold,
@@ -2033,10 +2079,10 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .background(if (isSelected) LuxuryGoldBadgeBg else OledSurface)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isSelected) KrasRedBright else Color.Transparent,
+                                    color = if (isSelected) LuxuryGold else OledHairline,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
@@ -2062,7 +2108,7 @@ fun PlayerScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = Color.White,
+                                color = if (isSelected) LuxuryGold else Color.White,
                                 fontSize = 14.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -2087,7 +2133,7 @@ fun PlayerScreen(
                                     showSleepTimerDialog = false
                                 },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = KrasRedBright,
+                                    selectedColor = LuxuryGold,
                                     unselectedColor = TextSecondary
                                 )
                             )
@@ -2097,10 +2143,10 @@ fun PlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSleepTimerDialog = false }) {
-                    Text(if (isArabic) "إغلاق" else "Close", color = TextSecondary)
+                    Text(if (isArabic) "إغلاق" else "Close", color = LuxuryGoldText)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }
@@ -2114,9 +2160,9 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Speed, contentDescription = null, tint = KrasRedBright)
+                    Icon(Icons.Default.Speed, contentDescription = null, tint = LuxuryGold)
                     Text(
-                        text = "Playback Speed",
+                        text = if (isArabic) "سرعة التشغيل" else "Playback Speed",
                         color = Color.White,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -2132,10 +2178,10 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .background(if (isSelected) LuxuryGoldBadgeBg else OledSurface)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isSelected) KrasRedBright else Color.Transparent,
+                                    color = if (isSelected) LuxuryGold else OledHairline,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
@@ -2147,8 +2193,12 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (speed == 1.0f) "1.0x (Normal)" else "${speed}x",
-                                color = Color.White,
+                                text = if (speed == 1.0f) {
+                                    if (isArabic) "1.0x (عادي)" else "1.0x (Normal)"
+                                } else {
+                                    "${speed}x"
+                                },
+                                color = if (isSelected) LuxuryGold else Color.White,
                                 fontSize = 14.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -2160,7 +2210,7 @@ fun PlayerScreen(
                                     showSpeedDialog = false
                                 },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = KrasRedBright,
+                                    selectedColor = LuxuryGold,
                                     unselectedColor = TextSecondary
                                 )
                             )
@@ -2170,28 +2220,16 @@ fun PlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSpeedDialog = false }) {
-                    Text("Close", color = TextSecondary)
+                    Text(if (isArabic) "إغلاق" else "Close", color = LuxuryGoldText)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }
 
-    // 2. Video Quality Selector Dialog (Auto + real detected stream variants)
+    // 2. Video Quality Selector Dialog (Auto + real detected stream variants only; never forces unsupported bitrates)
     if (showQualityDialog) {
-        val variantsToShow = remember(availableVariants) {
-            if (availableVariants.size > 1) {
-                availableVariants
-            } else {
-                listOf(
-                    VideoQualityVariant("Auto", 0),
-                    VideoQualityVariant("1080p", 1080),
-                    VideoQualityVariant("720p", 720),
-                    VideoQualityVariant("480p", 480)
-                )
-            }
-        }
         AlertDialog(
             onDismissRequest = { showQualityDialog = false },
             title = {
@@ -2199,9 +2237,9 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.HighQuality, contentDescription = null, tint = KrasRedBright)
+                    Icon(Icons.Default.HighQuality, contentDescription = null, tint = LuxuryGold)
                     Text(
-                        text = "Select Video Quality",
+                        text = if (isArabic) "جودة الفيديو" else "Video Quality",
                         color = Color.White,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -2213,24 +2251,24 @@ fun PlayerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (realResolutionOverlay.isNotBlank()) {
                         Text(
-                            text = "Active stream output: $realResolutionOverlay",
-                            color = KrasRedBright,
+                            text = if (isArabic) "البث النشط: $realResolutionOverlay" else "Active stream output: $realResolutionOverlay",
+                            color = LuxuryGold,
                             fontSize = 12.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
-                    variantsToShow.forEach { variant ->
+                    availableVariants.forEach { variant ->
                         val isSelected = (selectedVariant.label == variant.label)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .background(if (isSelected) LuxuryGoldBadgeBg else OledSurface)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isSelected) KrasRedBright else Color.Transparent,
+                                    color = if (isSelected) LuxuryGold else OledHairline,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
@@ -2243,11 +2281,14 @@ fun PlayerScreen(
                         ) {
                             Text(
                                 text = if (variant.height == 0 && realResolutionOverlay.isNotBlank()) {
-                                    "Auto ($realResolutionOverlay)"
+                                    val autoWord = if (isArabic) "تلقائي" else "Auto"
+                                    "$autoWord ($realResolutionOverlay)"
+                                } else if (variant.height == 0) {
+                                    if (isArabic) "تلقائي (الأفضل)" else "Auto (Adaptive)"
                                 } else {
                                     variant.label
                                 },
-                                color = Color.White,
+                                color = if (isSelected) LuxuryGold else Color.White,
                                 fontSize = 14.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -2259,25 +2300,37 @@ fun PlayerScreen(
                                     showQualityDialog = false
                                 },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = KrasRedBright,
+                                    selectedColor = LuxuryGold,
                                     unselectedColor = TextSecondary
                                 )
                             )
                         }
                     }
+                    if (availableVariants.size <= 1) {
+                        Text(
+                            text = if (isArabic) {
+                                "هذا البث يوفر جودة أصلية واحدة مباشرة من الخادم."
+                            } else {
+                                "This stream provides a single native source quality from the server."
+                            },
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showQualityDialog = false }) {
-                    Text("Close", color = TextSecondary)
+                    Text(if (isArabic) "إغلاق" else "Close", color = LuxuryGoldText)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }
 
-    // 3. Audio & Subtitles Track Selector Dialog (Connected to Media3 TrackSelector)
+    // 3. Audio, Subtitles, Subtitle Appearance & Sync Offset Dialog
     if (showAudioSubtitleDialog) {
         AlertDialog(
             onDismissRequest = { showAudioSubtitleDialog = false },
@@ -2286,9 +2339,9 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Subtitles, contentDescription = null, tint = KrasRedBright)
+                    Icon(Icons.Default.Subtitles, contentDescription = null, tint = LuxuryGold)
                     Text(
-                        text = "Audio & Subtitles",
+                        text = if (isArabic) "الصوت والترجمة" else "Audio & Subtitles",
                         color = Color.White,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -2297,22 +2350,28 @@ fun PlayerScreen(
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "AUDIO TRACKS",
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
-                    availableAudioTracks.forEach { track ->
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.heightIn(max = 420.dp)
+                ) {
+                    item(key = "audio_header") {
+                        Text(
+                            text = if (isArabic) "مسارات الصوت" else "AUDIO TRACKS",
+                            color = LuxuryGoldText,
+                            fontSize = 11.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
+                    items(availableAudioTracks, key = { it.id }) { track ->
                         val isSel = (selectedAudioTrack.id == track.id)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSel) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .background(if (isSel) LuxuryGoldBadgeBg else OledSurface)
+                                .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(10.dp))
                                 .clickable { playerWrapper.selectAudioTrack(track) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2320,7 +2379,7 @@ fun PlayerScreen(
                         ) {
                             Text(
                                 text = track.label,
-                                color = Color.White,
+                                color = if (isSel) LuxuryGold else Color.White,
                                 fontSize = 13.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
@@ -2329,36 +2388,38 @@ fun PlayerScreen(
                             RadioButton(
                                 selected = isSel,
                                 onClick = { playerWrapper.selectAudioTrack(track) },
-                                colors = RadioButtonDefaults.colors(selectedColor = KrasRedBright)
+                                colors = RadioButtonDefaults.colors(selectedColor = LuxuryGold, unselectedColor = TextSecondary)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "SUBTITLES / CC",
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
-                    availableSubtitleTracks.forEach { sub ->
+                    item(key = "sub_header") {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (isArabic) "الترجمة (CC)" else "SUBTITLES / CC",
+                            color = LuxuryGoldText,
+                            fontSize = 11.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
+                    items(availableSubtitleTracks, key = { it.id }) { sub ->
                         val isSel = (selectedSubtitleTrack.id == sub.id)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSel) KrasRed.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
+                                .background(if (isSel) LuxuryGoldBadgeBg else OledSurface)
+                                .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(10.dp))
                                 .clickable { playerWrapper.selectSubtitleTrack(sub) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = sub.label,
-                                color = Color.White,
+                                text = if (sub.isOff && isArabic) "إيقاف" else sub.label,
+                                color = if (isSel) LuxuryGold else Color.White,
                                 fontSize = 13.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
@@ -2367,8 +2428,174 @@ fun PlayerScreen(
                             RadioButton(
                                 selected = isSel,
                                 onClick = { playerWrapper.selectSubtitleTrack(sub) },
-                                colors = RadioButtonDefaults.colors(selectedColor = KrasRedBright)
+                                colors = RadioButtonDefaults.colors(selectedColor = LuxuryGold, unselectedColor = TextSecondary)
                             )
+                        }
+                    }
+
+                    // Subtitle Size, Appearance & Timing Sync Offset Controls
+                    item(key = "sub_appearance_controls") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OledSurface)
+                                .border(0.8.dp, OledHairline, RoundedCornerShape(14.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "مظهر وحجم الترجمة" else "SUBTITLE APPEARANCE",
+                                color = LuxuryGoldText,
+                                fontSize = 10.5.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp
+                            )
+
+                            // Font Size Presets
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(0.75f to "75%", 1.0f to "100%", 1.25f to "125%", 1.5f to "150%").forEach { (scale, lbl) ->
+                                    val selected = kotlin.math.abs(subtitleStyle.fontScale - scale) < 0.05f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (selected) LuxuryGold else OledSurfaceElevated)
+                                            .clickable {
+                                                playerWrapper.updateSubtitleStyle { it.copy(fontScale = scale) }
+                                            }
+                                            .padding(vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            color = if (selected) KrasOnGold else Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Subtitle Color Presets
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                com.example.player.SubtitleColorPreset.entries.forEach { preset ->
+                                    val selected = subtitleStyle.colorPreset == preset
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (selected) LuxuryGoldBadgeBg else OledSurfaceElevated)
+                                            .border(0.8.dp, if (selected) LuxuryGold else OledHairline, RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                playerWrapper.updateSubtitleStyle { it.copy(colorPreset = preset) }
+                                            }
+                                            .padding(vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (isArabic) preset.arabicLabel else preset.label,
+                                            color = Color(preset.argb),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Subtitle Background Presets
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                com.example.player.SubtitleBackgroundPreset.entries.forEach { bgPreset ->
+                                    val selected = subtitleStyle.backgroundPreset == bgPreset
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (selected) LuxuryGoldBadgeBg else OledSurfaceElevated)
+                                            .border(0.8.dp, if (selected) LuxuryGold else OledHairline, RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                playerWrapper.updateSubtitleStyle { it.copy(backgroundPreset = bgPreset) }
+                                            }
+                                            .padding(vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (isArabic) bgPreset.arabicLabel else bgPreset.label,
+                                            color = if (selected) LuxuryGold else Color.White,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Subtitle Timing Sync Offset (-250ms / Reset / +250ms)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isArabic) "تزامن الترجمة" else "Subtitle Sync",
+                                    color = TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(OledSurfaceElevated)
+                                            .border(0.8.dp, OledHairline, RoundedCornerShape(8.dp))
+                                            .clickable { playerWrapper.adjustSubtitleSyncOffset(-250L) }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("-0.25s", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    val secOffset = subtitleStyle.syncOffsetMs / 1000f
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(LuxuryGoldBadgeBg)
+                                            .clickable { playerWrapper.resetSubtitleSyncOffset() }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = String.format(java.util.Locale.US, "%+.2fs", secOffset),
+                                            color = LuxuryGold,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(OledSurfaceElevated)
+                                            .border(0.8.dp, OledHairline, RoundedCornerShape(8.dp))
+                                            .clickable { playerWrapper.adjustSubtitleSyncOffset(250L) }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("+0.25s", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2406,13 +2633,13 @@ fun PlayerScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
                         contentDescription = null,
-                        tint = KrasRedBright
+                        tint = LuxuryGold
                     )
                     Text(
                         text = when (mediaItem.type) {
-                            MediaType.SERIES -> "Episodes • ${mediaItem.name}"
-                            MediaType.LIVE -> "Live TV Channels (${liveChannels.size})"
-                            MediaType.MOVIE -> "Up Next in Cinema"
+                            MediaType.SERIES -> if (isArabic) "الحلقات • ${mediaItem.name}" else "Episodes • ${mediaItem.name}"
+                            MediaType.LIVE -> if (isArabic) "قنوات البث (${liveChannels.size})" else "Live TV Channels (${liveChannels.size})"
+                            MediaType.MOVIE -> if (isArabic) "التالي في السينما" else "Up Next in Cinema"
                         },
                         color = Color.White,
                         fontFamily = OutfitFontFamily,
@@ -2434,10 +2661,10 @@ fun PlayerScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isCurrent) KrasRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f))
+                                            .background(if (isCurrent) LuxuryGoldBadgeBg else OledSurface)
                                             .border(
                                                 1.dp,
-                                                if (isCurrent) KrasRedBright else GlassBorder,
+                                                if (isCurrent) LuxuryGold else OledHairline,
                                                 RoundedCornerShape(12.dp)
                                             )
                                             .clickable {
@@ -2451,13 +2678,13 @@ fun PlayerScreen(
                                         Icon(
                                             imageVector = Icons.Default.PlayCircleFilled,
                                             contentDescription = null,
-                                            tint = if (isCurrent) KrasRedBright else Color.White,
+                                            tint = if (isCurrent) LuxuryGold else Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "S${ep.seasonNumber}:E${ep.episodeNum} • ${ep.title}",
-                                                color = Color.White,
+                                                color = if (isCurrent) LuxuryGold else Color.White,
                                                 fontSize = 13.sp,
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.Bold,
@@ -2487,10 +2714,10 @@ fun PlayerScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isCurrent) KrasRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f))
+                                            .background(if (isCurrent) LuxuryGoldBadgeBg else OledSurface)
                                             .border(
                                                 1.dp,
-                                                if (isCurrent) KrasRedBright else GlassBorder,
+                                                if (isCurrent) LuxuryGold else OledHairline,
                                                 RoundedCornerShape(12.dp)
                                             )
                                             .clickable {
@@ -2510,13 +2737,13 @@ fun PlayerScreen(
                                                 modifier = Modifier
                                                     .size(36.dp)
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .background(CinemaBlack)
+                                                    .background(OledBlack)
                                             )
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = ch.name,
-                                                color = Color.White,
+                                                color = if (isCurrent) LuxuryGold else Color.White,
                                                 fontSize = 13.sp,
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.Bold,
@@ -2543,7 +2770,7 @@ fun PlayerScreen(
                             val listItems = moviesPlaylist.ifEmpty { liveChannels }.take(30)
                             if (listItems.isEmpty()) {
                                 Text(
-                                    text = "Now playing: ${episode?.title ?: mediaItem.name}",
+                                    text = if (isArabic) "يعمل الآن: ${episode?.title ?: mediaItem.name}" else "Now playing: ${episode?.title ?: mediaItem.name}",
                                     color = TextSecondary,
                                     fontSize = 13.sp
                                 )
@@ -2555,10 +2782,10 @@ fun PlayerScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(if (isCurrent) KrasRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f))
+                                                .background(if (isCurrent) LuxuryGoldBadgeBg else OledSurface)
                                                 .border(
                                                     1.dp,
-                                                    if (isCurrent) KrasRedBright else GlassBorder,
+                                                    if (isCurrent) LuxuryGold else OledHairline,
                                                     RoundedCornerShape(12.dp)
                                                 )
                                                 .clickable {
@@ -2572,12 +2799,12 @@ fun PlayerScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Movie,
                                                 contentDescription = null,
-                                                tint = if (isCurrent) KrasRedBright else Color.White,
+                                                tint = if (isCurrent) LuxuryGold else Color.White,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                             Text(
                                                 text = item.name,
-                                                color = Color.White,
+                                                color = if (isCurrent) LuxuryGold else Color.White,
                                                 fontSize = 13.sp,
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.Bold,
@@ -2599,10 +2826,10 @@ fun PlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPlaylistDialog = false }) {
-                    Text("Close", color = TextSecondary)
+                    Text(if (isArabic) "إغلاق" else "Close", color = LuxuryGoldText)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }
@@ -2616,9 +2843,9 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Cast, contentDescription = null, tint = KrasRedBright)
+                    Icon(Icons.Default.Cast, contentDescription = null, tint = LuxuryGold)
                     Text(
-                        text = "Cast to Smart TV",
+                        text = if (isArabic) "البث إلى التلفاز الذكي" else "Cast to Smart TV",
                         color = Color.White,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -2629,7 +2856,11 @@ fun PlayerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Stream \"${episode?.title ?: mediaItem.name}\" to a Smart TV, Chromecast, or Wireless Display on the same Wi-Fi network.",
+                        text = if (isArabic) {
+                            "بث \"${episode?.title ?: mediaItem.name}\" إلى تلفاز ذكي أو Chromecast على نفس شبكة Wi-Fi."
+                        } else {
+                            "Stream \"${episode?.title ?: mediaItem.name}\" to a Smart TV, Chromecast, or Wireless Display on the same Wi-Fi network."
+                        },
                         color = TextSecondary,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -2639,8 +2870,8 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, GlassBorder, RoundedCornerShape(12.dp))
+                            .background(OledSurface)
+                            .border(0.8.dp, OledHairline, RoundedCornerShape(12.dp))
                             .clickable {
                                 showCastDialog = false
                                 try {
@@ -2649,24 +2880,28 @@ fun PlayerScreen(
                                     }
                                     context.startActivity(castIntent)
                                 } catch (_: Exception) {
-                                    Toast.makeText(context, "Wireless Display settings unavailable on this device", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (isArabic) "إعدادات البث اللاسلكي غير متاحة" else "Wireless Display settings unavailable on this device",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.ConnectedTv, contentDescription = null, tint = KrasRedBright)
+                        Icon(Icons.Default.ConnectedTv, contentDescription = null, tint = LuxuryGold)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Open Wireless Cast Display",
+                                text = if (isArabic) "فتح شاشة البث اللاسلكي" else "Open Wireless Cast Display",
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Connect to Chromecast / Miracast TV",
+                                text = if (isArabic) "الاتصال بـ Chromecast / Miracast" else "Connect to Chromecast / Miracast TV",
                                 color = TextSecondary,
                                 fontSize = 11.sp
                             )
@@ -2679,29 +2914,33 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, GlassBorder, RoundedCornerShape(12.dp))
+                                .background(OledSurface)
+                                .border(0.8.dp, OledHairline, RoundedCornerShape(12.dp))
                                 .clickable {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("KRAS TV Stream URL", activeStreamUrl))
-                                    Toast.makeText(context, "Stream URL copied for external DLNA/Cast player", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (isArabic) "تم نسخ رابط البث" else "Stream URL copied for external DLNA/Cast player",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                     showCastDialog = false
                                 }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Color.White)
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = LuxuryGold)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Copy Direct Stream URL",
+                                    text = if (isArabic) "نسخ رابط البث المباشر" else "Copy Direct Stream URL",
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Use with external DLNA or network receivers",
+                                    text = if (isArabic) "للاستخدام مع مشغلات خارجية أو DLNA" else "Use with external DLNA or network receivers",
                                     color = TextSecondary,
                                     fontSize = 11.sp
                                 )
@@ -2712,17 +2951,17 @@ fun PlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showCastDialog = false }) {
-                    Text("Close", color = TextSecondary)
+                    Text(if (isArabic) "إغلاق" else "Close", color = LuxuryGoldText)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }
 }
 
 /**
- * Circular translucent glassmorphic top-bar icon button with subtle 3D specular border.
+ * Circular dark translucent top-bar icon button with Luxury Gold active highlight.
  */
 @Composable
 private fun PlayerGlassIconButton(
@@ -2742,16 +2981,16 @@ private fun PlayerGlassIconButton(
                 val r = this.size.minDimension / 2f
                 val fillBrush = Brush.verticalGradient(
                     colors = if (isHighlighted) {
-                        listOf(KrasRed.copy(alpha = 0.45f), Color(0xCC12141E))
+                        listOf(LuxuryGold.copy(alpha = 0.28f), Color(0xCC0C0C0C))
                     } else {
-                        listOf(Color(0xB31E2230), Color(0xCC0D0F17))
+                        listOf(Color(0xB3161616), Color(0xCC0A0A0A))
                     }
                 )
                 val rimBrush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.12f),
-                        if (isHighlighted) KrasRedBright.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.22f)
+                        if (isHighlighted) LuxuryGold else Color.White.copy(alpha = 0.30f),
+                        Color.White.copy(alpha = 0.10f),
+                        if (isHighlighted) LuxuryGoldDeep else Color.White.copy(alpha = 0.18f)
                     ),
                     start = Offset.Zero,
                     end = Offset(this.size.width, this.size.height)
@@ -2771,14 +3010,14 @@ private fun PlayerGlassIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = if (isHighlighted) LuxuryGold else Color.White,
             modifier = Modifier.size(iconSize)
         )
     }
 }
 
 /**
- * Center 10-second rewind / forward button with dark translucent glass & 3D rim.
+ * Center 10-second rewind / forward / prev / next episode button with dark cinema glass & subtle gold rim.
  */
 @Composable
 private fun CenterSeekButton(
@@ -2801,26 +3040,26 @@ private fun CenterSeekButton(
 
     Box(
         modifier = modifier
-            .size(58.dp)
+            .size(54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                alpha = if (enabled) 1f else 0.45f
+                alpha = if (enabled) 1f else 0.40f
             }
             .clip(CircleShape)
             .drawWithCache {
                 val r = size.minDimension / 2f
                 val bgBrush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xBF1A1E2B),
-                        Color(0xD9090B10)
+                        Color(0xCC181818),
+                        Color(0xE6080808)
                     )
                 )
                 val borderBrush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.36f),
                         Color.White.copy(alpha = 0.10f),
-                        KrasRed.copy(alpha = 0.35f)
+                        LuxuryGold.copy(alpha = 0.42f)
                     ),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height)
@@ -2830,7 +3069,7 @@ private fun CenterSeekButton(
                     drawCircle(
                         brush = borderBrush,
                         radius = r - 0.6.dp.toPx(),
-                        style = Stroke(width = 1.2.dp.toPx())
+                        style = Stroke(width = 1.1.dp.toPx())
                     )
                 }
             }
@@ -2845,19 +3084,17 @@ private fun CenterSeekButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
 
 /**
- * Large circular center Play/Pause control with dark translucent background,
- * subtle red glowing border, and 3D inner specular reflection.
+ * Large circular center Play/Pause control in Luminous Luxury Gold with crisp pure black icon.
  */
 @Composable
 private fun CenterPlayPauseButton(
     isPlaying: Boolean,
-    glowPulse: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isEnded: Boolean = false
@@ -2875,52 +3112,31 @@ private fun CenterPlayPauseButton(
 
     Box(
         modifier = modifier
-            .size(84.dp)
+            .size(78.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .drawWithCache {
                 val r = size.minDimension / 2f
-                val innerRadius = r * 0.84f
-                val outerGlowBrush = Brush.radialGradient(
+                val innerRadius = r * 0.86f
+                val outerHalo = Brush.radialGradient(
                     colors = listOf(
-                        KrasRed.copy(alpha = 0.42f * glowPulse),
-                        KrasRed.copy(alpha = 0.14f * glowPulse),
+                        LuxuryGold.copy(alpha = 0.36f),
+                        LuxuryGold.copy(alpha = 0.12f),
                         Color.Transparent
                     ),
                     center = Offset(size.width / 2f, size.height / 2f),
                     radius = r
                 )
-                val darkGlassFill = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xD9220A0E),
-                        Color(0xEC0B0D14)
-                    ),
-                    center = Offset(size.width * 0.35f, size.height * 0.3f),
-                    radius = innerRadius * 1.3f
-                )
-                val redGlowingBorder = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.72f),
-                        KrasRedBright,
-                        KrasRed,
-                        KrasRedBright.copy(alpha = 0.85f)
-                    ),
+                val goldCore = Brush.linearGradient(
+                    colors = listOf(LuxuryGoldLight, LuxuryGold, LuxuryGoldDeep),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height)
                 )
                 onDrawBehind {
-                    // Subtle outer red glow halo
-                    drawCircle(brush = outerGlowBrush, radius = r)
-                    // Dark translucent glass core
-                    drawCircle(brush = darkGlassFill, radius = innerRadius)
-                    // Glowing red + specular rim border
-                    drawCircle(
-                        brush = redGlowingBorder,
-                        radius = innerRadius - 1.dp.toPx(),
-                        style = Stroke(width = 1.8.dp.toPx())
-                    )
+                    drawCircle(brush = outerHalo, radius = r)
+                    drawCircle(brush = goldCore, radius = innerRadius)
                 }
             }
             .clickable(
@@ -2941,15 +3157,14 @@ private fun CenterPlayPauseButton(
                 isPlaying -> "Pause"
                 else -> "Play"
             },
-            tint = Color.White,
+            tint = KrasOnGold,
             modifier = Modifier.size(38.dp)
         )
     }
 }
 
 /**
- * Equal-sized rounded pill button for the Bottom Settings Bar
- * (Playback Speed, Video Quality, Download, Playlist/Episodes).
+ * Equal-sized rounded pill button for the Bottom Settings Bar (Pure Black & Luxury Gold).
  */
 @Composable
 private fun BottomSettingPillButton(
@@ -2967,29 +3182,16 @@ private fun BottomSettingPillButton(
                 val corner = CornerRadius(size.height / 2f, size.height / 2f)
                 val fillBrush = Brush.verticalGradient(
                     colors = if (isActive) {
-                        listOf(
-                            KrasRed.copy(alpha = 0.32f),
-                            Color(0xD910131C)
-                        )
+                        listOf(LuxuryGold.copy(alpha = 0.25f), Color(0xD90E0E0E))
                     } else {
-                        listOf(
-                            Color(0xBF1B1F2E),
-                            Color(0xD90C0E16)
-                        )
+                        listOf(Color(0xCC161616), Color(0xE00A0A0A))
                     }
                 )
                 val borderBrush = Brush.linearGradient(
                     colors = if (isActive) {
-                        listOf(
-                            Color.White.copy(alpha = 0.55f),
-                            KrasRedBright.copy(alpha = 0.7f)
-                        )
+                        listOf(LuxuryGoldLight, LuxuryGold)
                     } else {
-                        listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.10f),
-                            Color.White.copy(alpha = 0.22f)
-                        )
+                        listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.10f))
                     },
                     start = Offset.Zero,
                     end = Offset(size.width, size.height)
@@ -3014,13 +3216,13 @@ private fun BottomSettingPillButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isActive) KrasRedBright else Color.White.copy(alpha = 0.92f),
+                tint = if (isActive) LuxuryGold else Color.White.copy(alpha = 0.92f),
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                color = Color.White,
+                color = if (isActive) LuxuryGold else Color.White,
                 fontSize = 11.sp,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,

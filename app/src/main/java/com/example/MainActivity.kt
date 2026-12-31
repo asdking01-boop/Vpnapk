@@ -509,20 +509,12 @@ class MainActivity : ComponentActivity() {
                                         EnterTransition.None togetherWith ExitTransition.None
                                     } else {
                                         val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                                        (fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                                        (fadeIn(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
                                             slideInHorizontally(
-                                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                                initialOffsetX = { fullWidth -> (fullWidth * 0.06f * direction).toInt() }
-                                            ) +
-                                            scaleIn(
-                                                initialScale = 0.98f,
-                                                animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                                animationSpec = tween(190, easing = FastOutSlowInEasing),
+                                                initialOffsetX = { fullWidth -> (fullWidth * 0.03f * direction).toInt() }
                                             )).togetherWith(
-                                            fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                                                slideOutHorizontally(
-                                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                                    targetOffsetX = { fullWidth -> (-fullWidth * 0.04f * direction).toInt() }
-                                                )
+                                            fadeOut(animationSpec = tween(130, easing = FastOutSlowInEasing))
                                         )
                                     }
                                 },
@@ -834,11 +826,9 @@ class MainActivity : ComponentActivity() {
                                 isFavorite = viewModel.isFavorite(activeMovie.id),
                                 onToggleFavorite = { viewModel.toggleFavorite(activeMovie) },
                                 onPlayMovie = { movieToPlay ->
-                                    viewModel.dismissMovieDetails()
                                     viewModel.startPlayback(movieToPlay)
                                 },
                                 onPlayFromBeginning = { movieToPlay ->
-                                    viewModel.dismissMovieDetails()
                                     viewModel.startPlayback(movieToPlay, startFromBeginning = true)
                                 },
                                 onDownloadMovie = { movieToDownload ->
@@ -883,11 +873,9 @@ class MainActivity : ComponentActivity() {
                                 isLoading = isSeriesDetailsLoading,
                                 onDismiss = { viewModel.dismissSeriesDetails() },
                                 onPlayEpisode = { seriesItem, episode ->
-                                    viewModel.dismissSeriesDetails()
                                     viewModel.startPlayback(seriesItem, episode)
                                 },
                                 onPlayEpisodeFromBeginning = { seriesItem, episode ->
-                                    viewModel.dismissSeriesDetails()
                                     viewModel.startPlayback(seriesItem, episode, startFromBeginning = true)
                                 },
                                 onDownloadEpisode = { seriesItem, episode ->

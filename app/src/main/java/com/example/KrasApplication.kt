@@ -20,28 +20,27 @@ class KrasApplication : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.15) // Limit memory cache to 15% of available RAM
+                    .maxSizePercent(0.22) // Higher RAM cache budget for flagship 120Hz scrolling
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024) // 100 MB disk cache
+                    .maxSizeBytes(200L * 1024 * 1024) // 200 MB disk cache for posters & backdrops
                     .build()
             }
+            .respectCacheHeaders(false) // Keep IPTV/TMDb artwork cached locally instead of re-fetching
+            .allowHardware(true)
             .precision(Precision.INEXACT) // Downsample images efficiently to card dimensions
-            .crossfade(true)
+            .crossfade(160)
             .build()
     }
 
     override fun onCreate() {
         super.onCreate()
         setupGlobalCrashHandler()
-        try {
-            com.example.player.PlayerImmersiveHelper.restoreDnd(applicationContext, com.example.data.local.KrasRepository(applicationContext))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        // Note: DND restoration runs asynchronously on Dispatchers.IO in MainActivity.onCreate()
+        // to avoid blocking cold-start main-thread initialization.
     }
 
     private fun setupGlobalCrashHandler() {

@@ -1,7 +1,10 @@
 package com.example.player
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Immutable
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.PlaybackException
@@ -37,6 +40,33 @@ enum class PlayerUiState {
     ERROR
 }
 
+enum class SubtitleColorPreset(val label: String, val arabicLabel: String, val argb: Int) {
+    WHITE("White", "أبيض", 0xFFFFFFFF.toInt()),
+    GOLD("Gold", "ذهبي", 0xFFFFD000.toInt()),
+    YELLOW("Yellow", "أصفر", 0xFFFFEB3B.toInt())
+}
+
+enum class SubtitleBackgroundPreset(val label: String, val arabicLabel: String, val argb: Int) {
+    NONE("Transparent", "شفاف", 0x00000000),
+    SEMI("Cinema Glass", "شبه شفاف", 0x99000000.toInt()),
+    SOLID("Solid Black", "أسود كامل", 0xE6000000.toInt())
+}
+
+enum class SubtitleEdgePreset(val label: String, val arabicLabel: String) {
+    SHADOW("Drop Shadow", "ظل ناعم"),
+    OUTLINE("Outline", "إطار واضح")
+}
+
+@Immutable
+data class SubtitleStyleConfig(
+    val fontScale: Float = 1.0f,
+    val colorPreset: SubtitleColorPreset = SubtitleColorPreset.WHITE,
+    val backgroundPreset: SubtitleBackgroundPreset = SubtitleBackgroundPreset.SEMI,
+    val edgePreset: SubtitleEdgePreset = SubtitleEdgePreset.SHADOW,
+    val syncOffsetMs: Long = 0L
+)
+
+@Immutable
 data class VideoQualityVariant(
     val label: String,        // "Auto", "1080p", "720p", "480p", etc.
     val height: Int,          // 0 for Auto
@@ -47,6 +77,7 @@ data class VideoQualityVariant(
     val trackIndex: Int = -1
 )
 
+@Immutable
 data class PlayerTrackOption(
     val id: String,
     val label: String,
@@ -67,6 +98,27 @@ class ExoPlayerWrapper(private val context: Context) {
     companion object {
         const val SEEK_SETTLE_TOLERANCE_MS = 2_500L
         const val SEEK_SETTLE_TIMEOUT_MS = 3_000L
+        const val MAX_AUTO_RETRIES = 3
+        const val MIN_SUBTITLE_OFFSET_MS = -5_000L
+        const val MAX_SUBTITLE_OFFSET_MS = 5_000L
+        const val MIN_SUBTITLE_FONT_SCALE = 0.75f
+        const val MAX_SUBTITLE_FONT_SCALE = 1.50f
+
+        fun computeReconnectDelayMs(attempt: Int): Long {
+            return when (attempt.coerceAtLeast(1)) {
+                1 -> 800L
+                2 -> 1_800L
+                else -> 3_200L
+            }
+        }
+
+        fun clampSubtitleSyncOffsetMs(offsetMs: Long): Long {
+            return offsetMs.coerceIn(MIN_SUBTITLE_OFFSET_MS, MAX_SUBTITLE_OFFSET_MS)
+        }
+
+        fun clampSubtitleFontScale(scale: Float): Float {
+            return scale.coerceIn(MIN_SUBTITLE_FONT_SCALE, MAX_SUBTITLE_FONT_SCALE)
+        }
 
         fun isPlayerSeekable(
             isCommandAvailable: Boolean,
@@ -107,6 +159,8 @@ class ExoPlayerWrapper(private val context: Context) {
     }
 
     private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingReconnectRunnable: Runnable? = null
 
     val trackSelector: DefaultTrackSelector
         get() = KrasMediaPlaybackService.getOrCreateTrackSelector(appContext)
@@ -138,6 +192,9 @@ class ExoPlayerWrapper(private val context: Context) {
 
     private val _isBuffering = MutableStateFlow(false)
     val isBuffering = _isBuffering.asStateFlow()
+
+    private val _reconnectAttempt = MutableStateFlow(0)
+    val reconnectAttempt = _reconnectAttempt.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition = _currentPosition.asStateFlow()
@@ -182,6 +239,9 @@ class ExoPlayerWrapper(private val context: Context) {
     private val _selectedSubtitleTrack = MutableStateFlow(offSubtitleOption)
     val selectedSubtitleTrack = _selectedSubtitleTrack.asStateFlow()
 
+    private val _subtitleStyle = MutableStateFlow(SubtitleStyleConfig())
+    val subtitleStyle = _subtitleStyle.asStateFlow()
+
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed = _playbackSpeed.asStateFlow()
 
@@ -203,8 +263,33 @@ class ExoPlayerWrapper(private val context: Context) {
     @Volatile
     private var isUserScrubbing: Boolean = false
 
+    private fun cancelPendingReconnect() {
+        pendingReconnectRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingReconnectRunnable = null
+        _reconnectAttempt.value = 0
+    }
+
+    fun updateSubtitleStyle(transform: (SubtitleStyleConfig) -> SubtitleStyleConfig) {
+        val updated = transform(_subtitleStyle.value)
+        _subtitleStyle.value = updated.copy(
+            fontScale = clampSubtitleFontScale(updated.fontScale),
+            syncOffsetMs = clampSubtitleSyncOffsetMs(updated.syncOffsetMs)
+        )
+    }
+
+    fun adjustSubtitleSyncOffset(deltaMs: Long) {
+        updateSubtitleStyle { current ->
+            current.copy(syncOffsetMs = clampSubtitleSyncOffsetMs(current.syncOffsetMs + deltaMs))
+        }
+    }
+
+    fun resetSubtitleSyncOffset() {
+        updateSubtitleStyle { it.copy(syncOffsetMs = 0L) }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            cancelPendingReconnect()
             _hasRenderedFirstFrame.value = true
             _isBuffering.value = false
             _errorMessage.value = null
@@ -222,6 +307,7 @@ class ExoPlayerWrapper(private val context: Context) {
                     _isBuffering.value = true
                 }
                 Player.STATE_READY -> {
+                    cancelPendingReconnect()
                     _isBuffering.value = false
                     _errorMessage.value = null
                     retryCount = 0
@@ -235,6 +321,7 @@ class ExoPlayerWrapper(private val context: Context) {
                     inspectPlayerFormatsAndNotify(player)
                 }
                 Player.STATE_ENDED -> {
+                    cancelPendingReconnect()
                     _isBuffering.value = false
                     _isPlaying.value = false
                     syncPositionWithPendingGuard(player)
@@ -284,6 +371,7 @@ class ExoPlayerWrapper(private val context: Context) {
         override fun onIsPlayingChanged(playing: Boolean) {
             _isPlaying.value = playing
             if (playing) {
+                cancelPendingReconnect()
                 _errorMessage.value = null
             }
             exoPlayer?.let { syncPlayerUiState(it) }
@@ -320,28 +408,41 @@ class ExoPlayerWrapper(private val context: Context) {
             val isLiveStream = isBehindLiveWindow ||
                 player.isCurrentMediaItemLive ||
                 KrasMediaPlaybackService.currentMetadata.isLive
-            if (retryCount < 2 && !lastMediaUrl.isNullOrBlank()) {
+            val targetUrl = lastMediaUrl
+            if (retryCount < MAX_AUTO_RETRIES && !targetUrl.isNullOrBlank()) {
                 retryCount++
+                val attempt = retryCount
+                _reconnectAttempt.value = attempt
                 _isBuffering.value = true
                 _playerUiState.value = if (_hasRenderedFirstFrame.value) {
                     PlayerUiState.BUFFERING
                 } else {
                     PlayerUiState.PREPARING
                 }
-                if (isLiveStream) {
-                    pendingSeekTargetMs = null
-                    pendingSeekTimestampMs = 0L
-                    _currentPosition.value = 0L
-                    player.seekToDefaultPosition()
-                } else {
-                    val resumePos = _currentPosition.value.coerceAtLeast(0L)
-                    if (resumePos > 0L) {
-                        player.seekTo(resumePos)
+                pendingReconnectRunnable?.let { mainHandler.removeCallbacks(it) }
+                val delayMs = if (isBehindLiveWindow) 250L else computeReconnectDelayMs(attempt)
+                val runnable = Runnable {
+                    pendingReconnectRunnable = null
+                    val activePlayer = exoPlayer ?: return@Runnable
+                    if (lastMediaUrl != targetUrl) return@Runnable
+                    if (isLiveStream) {
+                        pendingSeekTargetMs = null
+                        pendingSeekTimestampMs = 0L
+                        _currentPosition.value = 0L
+                        activePlayer.seekToDefaultPosition()
+                    } else {
+                        val resumePos = _currentPosition.value.coerceAtLeast(0L)
+                        if (resumePos > 0L) {
+                            activePlayer.seekTo(resumePos)
+                        }
                     }
+                    activePlayer.prepare()
+                    activePlayer.playWhenReady = true
                 }
-                player.prepare()
-                player.playWhenReady = true
+                pendingReconnectRunnable = runnable
+                mainHandler.postDelayed(runnable, delayMs)
             } else {
+                cancelPendingReconnect()
                 _isBuffering.value = false
                 _isPlaying.value = false
                 _errorMessage.value = formatPlaybackError(error)
@@ -819,6 +920,7 @@ class ExoPlayerWrapper(private val context: Context) {
      * Enters initial PREPARING state before or while resolving stream URL.
      */
     fun setPreparingState() {
+        cancelPendingReconnect()
         retryCount = 0
         pendingSeekTargetMs = null
         pendingSeekTimestampMs = 0L
@@ -837,6 +939,7 @@ class ExoPlayerWrapper(private val context: Context) {
      * Fails gracefully into ERROR state so the user is never left on an infinite spinner.
      */
     fun failWithError(message: String) {
+        cancelPendingReconnect()
         pendingSeekTargetMs = null
         pendingSeekTimestampMs = 0L
         isUserScrubbing = false
@@ -865,6 +968,7 @@ class ExoPlayerWrapper(private val context: Context) {
         metadata: PlaybackNotificationMetadata? = null,
         keepLastFrameUntilReady: Boolean = false
     ) {
+        cancelPendingReconnect()
         if (url.isBlank()) {
             failWithError("Stream URL is unavailable for this title.")
             return
@@ -944,6 +1048,7 @@ class ExoPlayerWrapper(private val context: Context) {
      * Retries the current stream inside the same player instance and screen.
      */
     fun retry() {
+        cancelPendingReconnect()
         val url = lastMediaUrl
         if (url.isNullOrBlank()) {
             failWithError("No stream URL available to retry.")
@@ -1149,6 +1254,7 @@ class ExoPlayerWrapper(private val context: Context) {
     }
 
     fun stop() {
+        cancelPendingReconnect()
         wasPlayingBeforeLifecycleStop = false
         pendingSeekTargetMs = null
         pendingSeekTimestampMs = 0L
@@ -1174,6 +1280,7 @@ class ExoPlayerWrapper(private val context: Context) {
     }
 
     fun release() {
+        cancelPendingReconnect()
         wasPlayingBeforeLifecycleStop = false
         pendingSeekTargetMs = null
         pendingSeekTimestampMs = 0L

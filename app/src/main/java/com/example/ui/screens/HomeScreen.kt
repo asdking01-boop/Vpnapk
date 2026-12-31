@@ -382,7 +382,7 @@ fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "${item.year.ifEmpty { "2025" }} • ${item.duration.ifEmpty { "Full HD / 4K" }} • $localizedDialogGenre",
-                            color = KrasRedBright,
+                            color = LuxuryGoldText,
                             fontSize = 12.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold,

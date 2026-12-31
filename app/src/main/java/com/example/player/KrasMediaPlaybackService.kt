@@ -266,7 +266,15 @@ class KrasMediaPlaybackService : MediaSessionService() {
             synchronized(this) {
                 val again = sharedTrackSelector
                 if (again != null) return again
-                val created = DefaultTrackSelector(context.applicationContext)
+                val created = DefaultTrackSelector(context.applicationContext).apply {
+                    setParameters(
+                        buildUponParameters()
+                            .setAllowVideoMixedMimeTypeAdaptiveness(true)
+                            .setAllowAudioMixedMimeTypeAdaptiveness(true)
+                            .setAllowVideoNonSeamlessAdaptiveness(true)
+                            .setExceedRendererCapabilitiesIfNecessary(true)
+                    )
+                }
                 sharedTrackSelector = created
                 return created
             }
@@ -274,17 +282,17 @@ class KrasMediaPlaybackService : MediaSessionService() {
 
         fun createLoadControl(bufferSizeSetting: String): DefaultLoadControl {
             val (minBufferMs, maxBufferMs) = when (bufferSizeSetting) {
-                "Aggressive" -> Pair(25_000, 50_000)
-                "Standard" -> Pair(10_000, 20_000)
-                else -> Pair(15_000, 35_000) // Large default
+                "Aggressive" -> Pair(25_000, 55_000)
+                "Standard" -> Pair(10_000, 22_000)
+                else -> Pair(16_000, 38_000) // Large default
             }
 
             return DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
                     minBufferMs,
                     maxBufferMs,
-                    1000, // Fast start once 1s is buffered
-                    2000  // Rebuffer recovery threshold
+                    800,  // Fast channel zap & movie playback start once 0.8s is buffered
+                    1800  // Smooth rebuffer recovery threshold
                 )
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
@@ -311,22 +319,26 @@ class KrasMediaPlaybackService : MediaSessionService() {
 
             val httpDataSourceFactory = DefaultHttpDataSource.Factory()
                 .setUserAgent("KrasTV/2.0 (Android; Media3 ExoPlayer)")
-                .setConnectTimeoutMs(12_000)
+                .setConnectTimeoutMs(10_000)
                 .setReadTimeoutMs(15_000)
                 .setAllowCrossProtocolRedirects(true)
+                .setKeepPostFor302Redirects(true)
 
             val dataSourceFactory = DefaultDataSource.Factory(appContext, httpDataSourceFactory)
             val extractorsFactory = DefaultExtractorsFactory()
                 .setConstantBitrateSeekingEnabled(true)
             val loadControl = createLoadControl(bufferSetting)
             val selector = getOrCreateTrackSelector(appContext)
+            val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(appContext)
+                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                .setEnableDecoderFallback(true)
 
             val audioAttributes = AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build()
 
-            val player = ExoPlayer.Builder(appContext)
+            val player = ExoPlayer.Builder(appContext, renderersFactory)
                 .setTrackSelector(selector)
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory))

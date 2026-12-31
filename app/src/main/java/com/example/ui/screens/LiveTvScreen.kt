@@ -386,18 +386,6 @@ fun LiveTvScreen(
         }
     }
 
-    // Pulsing live indicator
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
-    )
-
     val distinctCategories = remember(categories) {
         categories.filter {
             !it.categoryId.equals("all", ignoreCase = true) &&
@@ -478,7 +466,7 @@ fun LiveTvScreen(
                             PlayerImmersiveHelper.enterPictureInPicture(activity)
                         }
                     },
-                    pulseAlpha = pulseAlpha,
+                    isArabic = isArabic,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -501,6 +489,7 @@ fun LiveTvScreen(
                         onChannelClick = { ch ->
                             handleChannelSelect(ch)
                         },
+                        isArabic = isArabic,
                         modifier = Modifier.align(Alignment.CenterEnd)
                     )
                 }
@@ -576,7 +565,7 @@ fun LiveTvScreen(
                                     PlayerImmersiveHelper.enterPictureInPicture(activity)
                                 }
                             },
-                            pulseAlpha = pulseAlpha,
+                            isArabic = isArabic,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(16f / 9f)
@@ -586,11 +575,10 @@ fun LiveTvScreen(
                         )
                     }
 
-                    // 2. Active EPG Program Strip OR Last Watched Channel Quick-Resume Banner
+                    // 2. Active EPG Program Strip (Current + Up Next) OR Last Watched Channel Quick-Resume Banner
                     if (currentPlayingChannel != null) {
                         PortraitActiveEpgBar(
                             activeChannel = currentPlayingChannel,
-                            pulseAlpha = pulseAlpha,
                             onOpenDrawer = { isFullscreenDrawerOpen = true },
                             onExpandFullscreen = { enterLandscapeFullscreen() },
                             isArabic = isArabic
@@ -629,7 +617,6 @@ fun LiveTvScreen(
                         },
                         totalCount = totalCount.coerceAtLeast(filteredChannels.size),
                         activeChannelName = currentPlayingChannel?.name,
-                        pulseAlpha = pulseAlpha,
                         isArabic = isArabic
                     )
 
@@ -669,6 +656,7 @@ fun LiveTvScreen(
                         handleChannelSelect(ch)
                         isFullscreenDrawerOpen = false
                     },
+                    isArabic = isArabic,
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
@@ -676,10 +664,37 @@ fun LiveTvScreen(
     }
 }
 
+/**
+ * Self-contained pulsing live indicator dot so infinite alpha animation never triggers
+ * recompositions on the parent Live TV screen or scrolling channel list.
+ */
+@Composable
+private fun PulsingGoldLiveDot(
+    color: Color = LuxuryGold,
+    size: androidx.compose.ui.unit.Dp = 7.dp
+) {
+    val transition = rememberInfiniteTransition(label = "live_dot_pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(950, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "live_dot_alpha"
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .graphicsLayer { this.alpha = alpha }
+            .background(color)
+    )
+}
+
 @Composable
 private fun PortraitActiveEpgBar(
     activeChannel: MediaItem,
-    pulseAlpha: Float,
     onOpenDrawer: () -> Unit,
     onExpandFullscreen: () -> Unit,
     isArabic: Boolean = true
@@ -707,31 +722,41 @@ private fun PortraitActiveEpgBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .alpha(pulseAlpha)
-                        .background(LuxuryGold)
-                )
-                Text(
-                    text = epgInfo.currentTitle,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Text(
-                    text = epgInfo.timeWindowLabel,
-                    color = LuxuryGoldText,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
+                PulsingGoldLiveDot(color = LuxuryGold, size = 7.dp)
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = epgInfo.currentTitle,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = epgInfo.timeWindowLabel,
+                            color = LuxuryGoldText,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = epgInfo.nextTitle,
+                        color = TextMuted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -881,7 +906,6 @@ private fun LiveTvFilterAndCategoryControls(
     onToggleSortByQuality: () -> Unit,
     totalCount: Int,
     activeChannelName: String?,
-    pulseAlpha: Float,
     isArabic: Boolean = true
 ) {
     Box(
@@ -984,13 +1008,7 @@ private fun LiveTvFilterAndCategoryControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .alpha(pulseAlpha)
-                    .background(LuxuryGold)
-            )
+            PulsingGoldLiveDot(color = LuxuryGold, size = 7.dp)
             Text(
                 text = if (isArabic) "$totalCount قناة مباشرة" else "$totalCount Live Channels",
                 color = TextSecondary,
@@ -1029,6 +1047,7 @@ private fun PersistentLiveChannelList(
     modifier: Modifier = Modifier,
     isArabic: Boolean = true
 ) {
+    val context = LocalContext.current
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = bottomPadding),
@@ -1045,6 +1064,17 @@ private fun PersistentLiveChannelList(
             val effectiveQuality = ch.quality.ifBlank { ch.resolution }
             val epgInfo = remember(ch.id, ch.plot, ch.categoryName) {
                 resolveLiveEpgInfo(ch)
+            }
+            val chIcon = ch.streamIcon.ifBlank { ch.backdrop }.takeIf { it.isNotBlank() }
+            val logoRequest = remember(chIcon) {
+                chIcon?.let { url ->
+                    coil.request.ImageRequest.Builder(context)
+                        .data(url)
+                        .size(160, 120)
+                        .precision(coil.size.Precision.INEXACT)
+                        .crossfade(120)
+                        .build()
+                }
             }
 
             val cardShape = RoundedCornerShape(18.dp)
@@ -1096,10 +1126,9 @@ private fun PersistentLiveChannelList(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val chIcon = ch.streamIcon.ifBlank { ch.backdrop }.takeIf { it.isNotBlank() }
-                    if (chIcon != null) {
+                    if (logoRequest != null) {
                         AsyncImage(
-                            model = chIcon,
+                            model = logoRequest,
                             contentDescription = ch.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -1231,18 +1260,19 @@ private fun FloatingLiveChannelDrawer(
     isFavorite: (String) -> Boolean,
     onToggleFavorite: (MediaItem) -> Unit,
     onChannelClick: (MediaItem) -> Unit,
+    isArabic: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
         visible = visible,
         enter = slideInHorizontally(
             initialOffsetX = { it },
-            animationSpec = tween(240, easing = FastOutSlowInEasing)
-        ) + fadeIn(tween(200)),
+            animationSpec = tween(220, easing = FastOutSlowInEasing)
+        ) + fadeIn(tween(180)),
         exit = slideOutHorizontally(
             targetOffsetX = { it },
-            animationSpec = tween(200, easing = FastOutSlowInEasing)
-        ) + fadeOut(tween(180)),
+            animationSpec = tween(180, easing = FastOutSlowInEasing)
+        ) + fadeOut(tween(160)),
         modifier = modifier
             .fillMaxHeight()
             .widthIn(min = 310.dp, max = 385.dp)
@@ -1256,22 +1286,13 @@ private fun FloatingLiveChannelDrawer(
                     elevation = 24.dp,
                     shape = RoundedCornerShape(26.dp),
                     ambientColor = Color.Black,
-                    spotColor = KrasRed
+                    spotColor = LuxuryGold
                 )
                 .clip(RoundedCornerShape(26.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xEB0B0E17),
-                            Color(0xF507090F)
-                        )
-                    )
-                )
+                .background(Color(0xF50A0A0A))
                 .border(
                     width = 1.dp,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(KrasRedBright.copy(alpha = 0.45f), Color.White.copy(alpha = 0.14f))
-                    ),
+                    color = LuxuryGold.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .systemBarsPadding()
@@ -1293,27 +1314,27 @@ private fun FloatingLiveChannelDrawer(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(KrasRed.copy(alpha = 0.22f))
-                            .border(1.dp, KrasRedBright.copy(alpha = 0.55f), CircleShape),
+                            .background(LuxuryGoldBadgeBg)
+                            .border(1.dp, LuxuryGold.copy(alpha = 0.55f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.LiveTv,
                             contentDescription = null,
-                            tint = KrasRedBright,
+                            tint = LuxuryGold,
                             modifier = Modifier.size(15.dp)
                         )
                     }
                     Column {
                         Text(
-                            text = "Live Channel Guide",
+                            text = if (isArabic) "دليل القنوات المباشرة" else "Live Channel Guide",
                             color = Color.White,
                             fontSize = 15.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "${channels.size} channels available",
+                            text = if (isArabic) "${channels.size} قناة متاحة" else "${channels.size} channels available",
                             color = TextSecondary,
                             fontSize = 10.sp
                         )
@@ -1324,11 +1345,11 @@ private fun FloatingLiveChannelDrawer(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
+                        .background(OledSurfaceElevated)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Channel List",
+                        contentDescription = if (isArabic) "إغلاق قائمة القنوات" else "Close Channel List",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1340,13 +1361,17 @@ private fun FloatingLiveChannelDrawer(
                 value = drawerSearchQuery,
                 onValueChange = onDrawerSearchQueryChange,
                 placeholder = {
-                    Text("Filter channels...", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        if (isArabic) "تصفية القنوات..." else "Filter channels...",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(16.dp)
                     )
                 },
@@ -1364,10 +1389,10 @@ private fun FloatingLiveChannelDrawer(
                 },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = KrasRedBright,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                    focusedContainerColor = Color(0x99121622),
-                    unfocusedContainerColor = Color(0x66121622),
+                    focusedBorderColor = LuxuryGold,
+                    unfocusedBorderColor = OledHairline,
+                    focusedContainerColor = OledSurface,
+                    unfocusedContainerColor = OledSurface,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
@@ -1375,7 +1400,7 @@ private fun FloatingLiveChannelDrawer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .height(46.dp)
+                    .height(48.dp)
             )
 
             // Category Chips inside Floating Drawer
@@ -1385,27 +1410,27 @@ private fun FloatingLiveChannelDrawer(
             ) {
                 item(key = "fs_cat_all") {
                     LiquidGlassChip(
-                        text = "All",
+                        text = if (isArabic) "الكل" else "All",
                         isSelected = selectedCategoryId == "all",
                         onClick = { onSelectCategory("all") },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
                 item(key = "fs_cat_fav") {
                     LiquidGlassChip(
-                        text = "Favorites",
+                        text = if (isArabic) "المفضلة" else "Favorites",
                         isSelected = selectedCategoryId == "favorites",
                         onClick = { onSelectCategory("favorites") },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
                 if (hasRecentChannels) {
                     item(key = "fs_cat_recent") {
                         LiquidGlassChip(
-                            text = "Recent",
+                            text = if (isArabic) "الأخيرة" else "Recent",
                             isSelected = selectedCategoryId == "recent",
                             onClick = { onSelectCategory("recent") },
-                            activeColor = KrasRed
+                            activeColor = LuxuryGold
                         )
                     }
                 }
@@ -1414,7 +1439,7 @@ private fun FloatingLiveChannelDrawer(
                         text = cat.categoryName,
                         isSelected = selectedCategoryId == cat.categoryId,
                         onClick = { onSelectCategory(cat.categoryId) },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
             }
@@ -1428,6 +1453,7 @@ private fun FloatingLiveChannelDrawer(
                 onToggleFavorite = onToggleFavorite,
                 onChannelClick = onChannelClick,
                 bottomPadding = 24.dp,
+                isArabic = isArabic,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1459,7 +1485,7 @@ private fun EmbeddedLiveVideoPlayer(
     onToggleBackgroundPlayback: (Boolean) -> Unit,
     onMinimizeToMiniPlayer: (() -> Unit)?,
     onEnterPip: () -> Unit,
-    pulseAlpha: Float,
+    isArabic: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var showOverlayControls by remember { mutableStateOf(false) }
@@ -1489,6 +1515,11 @@ private fun EmbeddedLiveVideoPlayer(
         playerWrapper.hasRenderedFirstFrame.collectAsState().value
     } else {
         activeChannel != null
+    }
+    val reconnectAttempt = if (playerWrapper != null) {
+        playerWrapper.reconnectAttempt.collectAsState().value
+    } else {
+        0
     }
     val errorMessage = if (playerWrapper != null) {
         playerWrapper.errorMessage.collectAsState().value
@@ -1541,22 +1572,23 @@ private fun EmbeddedLiveVideoPlayer(
         PlayerTrackOption(id = "sub_off", label = "Off", isOff = true)
     }
 
-    // Delayed subtle red spinner (only shown if preparation/buffering exceeds 500ms)
+    // Delayed minimal gold spinner (shown if preparation/buffering exceeds 450ms or during auto-reconnect)
     val isLoadingState = activeChannel != null &&
-            (uiState == PlayerUiState.PREPARING || uiState == PlayerUiState.BUFFERING) &&
+            (uiState == PlayerUiState.PREPARING || uiState == PlayerUiState.BUFFERING || reconnectAttempt > 0) &&
             uiState != PlayerUiState.ERROR
     var showDelayedSpinner by remember { mutableStateOf(false) }
-    LaunchedEffect(isLoadingState, activeChannel?.id) {
-        if (isLoadingState) {
+    LaunchedEffect(isLoadingState, activeChannel?.id, reconnectAttempt) {
+        if (reconnectAttempt > 0 && uiState != PlayerUiState.ERROR) {
+            showDelayedSpinner = true
+        } else if (isLoadingState) {
             showDelayedSpinner = false
-            delay(500)
+            delay(450)
             showDelayedSpinner = true
         } else {
             showDelayedSpinner = false
         }
     }
 
-    // Clear swipe feedback badge after 900ms
     LaunchedEffect(swipeIndicatorText) {
         if (swipeIndicatorText != null) {
             delay(900)
@@ -1564,7 +1596,6 @@ private fun EmbeddedLiveVideoPlayer(
         }
     }
 
-    // Clear orientation feedback pill after 1100ms
     LaunchedEffect(orientationFeedbackText) {
         if (orientationFeedbackText != null) {
             delay(1100)
@@ -1572,12 +1603,6 @@ private fun EmbeddedLiveVideoPlayer(
         }
     }
 
-    // Subtle animated transition when switching between Landscape and Portrait Fullscreen
-    val surfaceTransitionScale by animateFloatAsState(
-        targetValue = 1.0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "live_surface_rotation_scale"
-    )
     var animatedOrientationScale by remember { mutableFloatStateOf(1.0f) }
     val smoothOrientationScale by animateFloatAsState(
         targetValue = animatedOrientationScale,
@@ -1592,10 +1617,10 @@ private fun EmbeddedLiveVideoPlayer(
         }
     }
 
-    // Automatically hide floating controls after ~3 seconds (3000ms) of inactivity
+    // Automatically hide floating controls after ~3 seconds of inactivity
     LaunchedEffect(showOverlayControls, controlInteractionTick, isPlaying, activeChannel?.id, showSettingsSheet, showRotationSheet) {
         if (showOverlayControls && !showSettingsSheet && !showRotationSheet && activeChannel != null && uiState != PlayerUiState.ERROR) {
-            delay(3000)
+            delay(3200)
             showOverlayControls = false
         }
     }
@@ -1613,8 +1638,8 @@ private fun EmbeddedLiveVideoPlayer(
             .background(Color.Black)
             .border(
                 width = if (isFullscreen) 0.dp else 1.dp,
-                color = if (isFullscreen) Color.Transparent else Color.White.copy(alpha = 0.14f),
-                shape = if (isFullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(22.dp)
+                color = if (isFullscreen) Color.Transparent else Color.White.copy(alpha = 0.12f),
+                shape = if (isFullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(20.dp)
             )
             .onSizeChanged { size ->
                 if (size.width > 0) {
@@ -1637,17 +1662,16 @@ private fun EmbeddedLiveVideoPlayer(
                         val edgeZoneStart = surfaceWidthPx * 0.82f
                         val swipeThreshold = 90f
                         if (dragStartX >= edgeZoneStart && totalDragX < -swipeThreshold) {
-                            // Swipe from right screen edge reveals floating channel drawer
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onOpenChannelDrawer()
                         } else if (swipeGesturesEnabled && activeChannel != null) {
                             if (totalDragX < -swipeThreshold) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                swipeIndicatorText = "Next Channel ⏭"
+                                swipeIndicatorText = if (isArabic) "القناة التالية ⏭" else "Next Channel ⏭"
                                 onNextChannel()
                             } else if (totalDragX > swipeThreshold) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                swipeIndicatorText = "⏮ Previous Channel"
+                                swipeIndicatorText = if (isArabic) "⏮ القناة السابقة" else "⏮ Previous Channel"
                                 onPrevChannel()
                             }
                         }
@@ -1665,7 +1689,6 @@ private fun EmbeddedLiveVideoPlayer(
             .testTag("live_embedded_player")
     ) {
         if (activeChannel == null) {
-            // Minimalist Futuristic Standby State before a channel is selected
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1701,17 +1724,21 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         }
                         Text(
-                            text = "KRAS TV LIVE",
+                            text = if (isArabic) "KRAS TV بث مباشر" else "KRAS TV LIVE",
                             color = Color.White,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp,
-                            letterSpacing = 1.4.sp
+                            letterSpacing = 1.2.sp
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Ultra-low latency cinema broadcast • Tap any channel or start instant stream",
+                        text = if (isArabic) {
+                            "تبديل سريع للقنوات • اختر أي قناة أو ابدأ البث المباشر الآن"
+                        } else {
+                            "Fast channel switching • Tap any channel or start live broadcast"
+                        },
                         color = TextSecondary,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -1737,7 +1764,7 @@ private fun EmbeddedLiveVideoPlayer(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Start Live Broadcast",
+                            text = if (isArabic) "ابدأ البث المباشر" else "Start Live Broadcast",
                             color = KrasOnGold,
                             fontSize = 12.5.sp,
                             fontFamily = OutfitFontFamily,
@@ -1747,9 +1774,6 @@ private fun EmbeddedLiveVideoPlayer(
                 }
             }
         } else {
-            // Media3 Player Surface connected to KrasMediaPlaybackService via MediaController (or single ExoPlayer)
-            // In Portrait Fullscreen: preserve original video aspect ratio (RESIZE_MODE_FIT) with black letterboxing
-            // In Landscape Fullscreen: support Fit, Fill, Zoom, 16:9, and 4:3
             val isPortraitFullscreen = isFullscreen && fullscreenOrientation == FullscreenOrientation.PORTRAIT
             val effectiveResizeMode = if (isPortraitFullscreen) {
                 AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -1771,8 +1795,8 @@ private fun EmbeddedLiveVideoPlayer(
                         .fillMaxSize()
                         .background(Color.Black)
                         .graphicsLayer {
-                            scaleX = smoothOrientationScale * surfaceTransitionScale
-                            scaleY = smoothOrientationScale * surfaceTransitionScale
+                            scaleX = smoothOrientationScale
+                            scaleY = smoothOrientationScale
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -1782,7 +1806,6 @@ private fun EmbeddedLiveVideoPlayer(
                                 player = boundPlayer
                                 useController = false
                                 keepScreenOn = true
-                                // Keep current video frame visible during channel switches until next stream renders
                                 setKeepContentOnPlayerReset(true)
                                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                                 resizeMode = effectiveResizeMode
@@ -1804,7 +1827,6 @@ private fun EmbeddedLiveVideoPlayer(
                 }
             }
 
-            // Pure black cover ONLY before the very first frame of the session has rendered
             if (!hasRenderedFirstFrame && uiState != PlayerUiState.ERROR) {
                 Box(
                     modifier = Modifier
@@ -1813,7 +1835,7 @@ private fun EmbeddedLiveVideoPlayer(
                 )
             }
 
-            // Subtle floating glass buffering spinner when preparation/buffering takes > 500ms
+            // Minimal Luxury Gold Buffering / Reconnecting Indicator
             if (showDelayedSpinner && uiState != PlayerUiState.ERROR) {
                 Box(
                     modifier = Modifier
@@ -1821,24 +1843,50 @@ private fun EmbeddedLiveVideoPlayer(
                         .testTag("live_embedded_buffering_spinner"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xB8080A10))
-                            .border(1.dp, KrasRedBright.copy(alpha = 0.45f), CircleShape),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CircularProgressIndicator(
-                            color = KrasRedBright,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(26.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xCC0A0A0A))
+                                .border(1.dp, LuxuryGold.copy(alpha = 0.55f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = LuxuryGold,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        if (reconnectAttempt > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xD90D0D0D))
+                                    .border(0.8.dp, LuxuryGold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (isArabic) {
+                                        "إعادة الاتصال ($reconnectAttempt/${ExoPlayerWrapper.MAX_AUTO_RETRIES})..."
+                                    } else {
+                                        "Reconnecting ($reconnectAttempt/${ExoPlayerWrapper.MAX_AUTO_RETRIES})..."
+                                    },
+                                    color = LuxuryGold,
+                                    fontSize = 10.5.sp,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Horizontal Swipe Channel Switch Floating Feedback Pill
+            // Horizontal Swipe Channel Switch Floating Feedback Pill (Gold)
             AnimatedVisibility(
                 visible = swipeIndicatorText != null,
                 enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.9f),
@@ -1848,13 +1896,13 @@ private fun EmbeddedLiveVideoPlayer(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xD90B0E17))
-                        .border(1.dp, KrasRedBright.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
+                        .background(Color(0xE60B0B0B))
+                        .border(1.dp, LuxuryGold.copy(alpha = 0.72f), RoundedCornerShape(22.dp))
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Text(
                         text = swipeIndicatorText.orEmpty(),
-                        color = Color.White,
+                        color = LuxuryGold,
                         fontSize = 13.sp,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
@@ -1862,12 +1910,12 @@ private fun EmbeddedLiveVideoPlayer(
                 }
             }
 
-            // Elegant Frosted-Glass Error & Retry State
+            // Pure Black & Gold Error & Retry State
             if (uiState == PlayerUiState.ERROR) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.82f))
+                        .background(Color.Black.copy(alpha = 0.84f))
                         .padding(18.dp)
                         .testTag("live_embedded_error_overlay"),
                     contentAlignment = Alignment.Center
@@ -1876,20 +1924,20 @@ private fun EmbeddedLiveVideoPlayer(
                         modifier = Modifier
                             .widthIn(max = 340.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0xE60E111B))
-                            .border(1.dp, KrasRedBright.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                            .background(OledSurfaceElevated)
+                            .border(1.dp, LuxuryGold.copy(alpha = 0.48f), RoundedCornerShape(24.dp))
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
                             imageVector = Icons.Default.ErrorOutline,
                             contentDescription = "Stream Error",
-                            tint = KrasRedBright,
+                            tint = LuxuryGold,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = errorMessage ?: "Live stream temporarily unavailable",
+                            text = errorMessage ?: if (isArabic) "البث المباشر غير متاح مؤقتاً" else "Live stream temporarily unavailable",
                             color = Color.White,
                             fontSize = 12.5.sp,
                             fontFamily = OutfitFontFamily,
@@ -1917,7 +1965,12 @@ private fun EmbeddedLiveVideoPlayer(
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, tint = KrasOnGold, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Retry Stream", color = KrasOnGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    if (isArabic) "إعادة المحاولة" else "Retry Stream",
+                                    color = KrasOnGold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                             }
                             OutlinedButton(
                                 onClick = onNextChannel,
@@ -1927,23 +1980,28 @@ private fun EmbeddedLiveVideoPlayer(
                             ) {
                                 Icon(Icons.Default.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Next CH", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (isArabic) "القناة التالية" else "Next CH",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Minimal Floating Control Overlay (Soft Fade + Slide Animation, Auto-Hides after 3s)
+            // Minimal Floating Control Overlay (Pure Black & Gold, Auto-Hides after 3.2s)
             AnimatedVisibility(
                 visible = showOverlayControls && !isInPipMode && uiState != PlayerUiState.ERROR,
-                enter = fadeIn(tween(220)) + slideInVertically(
-                    initialOffsetY = { it / 10 },
-                    animationSpec = tween(240, easing = FastOutSlowInEasing)
+                enter = fadeIn(tween(200)) + slideInVertically(
+                    initialOffsetY = { it / 12 },
+                    animationSpec = tween(220, easing = FastOutSlowInEasing)
                 ),
-                exit = fadeOut(tween(200)) + slideOutVertically(
-                    targetOffsetY = { it / 12 },
-                    animationSpec = tween(200, easing = FastOutSlowInEasing)
+                exit = fadeOut(tween(180)) + slideOutVertically(
+                    targetOffsetY = { it / 14 },
+                    animationSpec = tween(180, easing = FastOutSlowInEasing)
                 ),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -1953,15 +2011,15 @@ private fun EmbeddedLiveVideoPlayer(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.62f),
+                                    Color.Black.copy(alpha = 0.65f),
                                     Color.Transparent,
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.72f)
+                                    Color.Black.copy(alpha = 0.76f)
                                 )
                             )
                         )
                 ) {
-                    // TOP FLOATING BAR: Live Pulse + Channel Info + EPG + Quick Utility Icons
+                    // TOP FLOATING BAR: [Back to Channels in Fullscreen] + Live Pulse + Channel Info + EPG + Quick Utility Icons
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1972,77 +2030,109 @@ private fun EmbeddedLiveVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Left Floating Channel Identity Pill
                         Row(
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(OledSurface.copy(alpha = 0.88f))
-                                .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
-                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f, fill = false),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(LuxuryGold)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            // Intuitive 1-tap Back to Channel List button in fullscreen mode
+                            if (isFullscreen) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onToggleFullscreen()
+                                    },
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(OledSurface.copy(alpha = 0.90f))
+                                        .border(0.9.dp, LuxuryGold.copy(alpha = 0.45f), CircleShape)
+                                        .testTag("live_fullscreen_back_button")
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(5.5.dp)
-                                            .clip(CircleShape)
-                                            .alpha(pulseAlpha)
-                                            .background(KrasOnGold)
-                                    )
-                                    Text(
-                                        text = "LIVE",
-                                        color = KrasOnGold,
-                                        fontSize = 8.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.5.sp
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                                        contentDescription = if (isArabic) "العودة لقائمة القنوات" else "Back to Channel List",
+                                        tint = LuxuryGold,
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
 
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
-                                Text(
-                                    text = activeChannel.name,
-                                    color = Color.White,
-                                    fontSize = if (isFullscreen) 14.sp else 12.5.sp,
-                                    fontFamily = OutfitFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isFullscreen || realResolutionOverlay.isNotBlank()) {
+                            // Channel Identity + Current/Next EPG Pill
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(OledSurface.copy(alpha = 0.90f))
+                                    .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(LuxuryGold)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        PulsingGoldLiveDot(color = KrasOnGold, size = 5.5.dp)
+                                        Text(
+                                            text = if (isArabic) "مباشر" else "LIVE",
+                                            color = KrasOnGold,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                    }
+                                }
+
+                                Column(modifier = Modifier.weight(1f, fill = false)) {
                                     Text(
-                                        text = if (realResolutionOverlay.isNotBlank()) {
-                                            "${epgInfo.currentTitle} • $realResolutionOverlay"
-                                        } else {
-                                            epgInfo.currentTitle
-                                        },
-                                        color = TextSecondary,
-                                        fontSize = 10.sp,
+                                        text = activeChannel.name,
+                                        color = Color.White,
+                                        fontSize = if (isFullscreen) 14.sp else 12.5.sp,
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (isFullscreen || realResolutionOverlay.isNotBlank()) {
+                                        Text(
+                                            text = if (realResolutionOverlay.isNotBlank()) {
+                                                "${epgInfo.currentTitle} • $realResolutionOverlay"
+                                            } else {
+                                                epgInfo.currentTitle
+                                            },
+                                            color = LuxuryGoldText,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (isFullscreen) {
+                                        Text(
+                                            text = epgInfo.nextTitle,
+                                            color = TextMuted,
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
-                            }
 
-                            val effectiveBadge = detectedQualityBadge.ifBlank {
-                                activeChannel.quality.ifBlank { activeChannel.resolution }
+                                val effectiveBadge = detectedQualityBadge.ifBlank {
+                                    activeChannel.quality.ifBlank { activeChannel.resolution }
+                                }
+                                ResolutionBadge(
+                                    resolution = effectiveBadge,
+                                    isLive = true,
+                                    maxExtraTags = 1
+                                )
                             }
-                            ResolutionBadge(
-                                resolution = effectiveBadge,
-                                isLive = true,
-                                maxExtraTags = 1
-                            )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
@@ -2051,8 +2141,8 @@ private fun EmbeddedLiveVideoPlayer(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xBF0B0E17))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                                .background(OledSurface.copy(alpha = 0.90f))
+                                .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -2067,7 +2157,7 @@ private fun EmbeddedLiveVideoPlayer(
                                 Icon(
                                     imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = "Favorite Channel",
-                                    tint = if (isFavorite) KrasRedBright else Color.White,
+                                    tint = if (isFavorite) LuxuryGold else Color.White,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -2083,7 +2173,7 @@ private fun EmbeddedLiveVideoPlayer(
                                 Icon(
                                     imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = "Mute",
-                                    tint = if (isMuted) KrasRedBright else Color.White,
+                                    tint = if (isMuted) LuxuryGold else Color.White,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -2145,8 +2235,7 @@ private fun EmbeddedLiveVideoPlayer(
                         }
                     }
 
-                    // BOTTOM TRANSLUCENT FLOATING CONTROL PILL
-                    // Contains essential controls: Previous Channel, Play/Pause, Next Channel, Channel List, Settings, Fullscreen
+                    // BOTTOM FLOATING CONTROL PILL (Pure Black & Luxury Gold)
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -2156,27 +2245,13 @@ private fun EmbeddedLiveVideoPlayer(
                                 elevation = 20.dp,
                                 shape = RoundedCornerShape(30.dp),
                                 ambientColor = Color.Black,
-                                spotColor = KrasRed
+                                spotColor = LuxuryGold
                             )
                             .clip(RoundedCornerShape(30.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xD80C0F18),
-                                        Color(0xE6121624),
-                                        Color(0xD80C0F18)
-                                    )
-                                )
-                            )
+                            .background(Color(0xEB0C0C0C))
                             .border(
                                 width = 1.dp,
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = 0.20f),
-                                        KrasRedBright.copy(alpha = 0.45f),
-                                        Color.White.copy(alpha = 0.20f)
-                                    )
-                                ),
+                                color = LuxuryGold.copy(alpha = 0.42f),
                                 shape = RoundedCornerShape(30.dp)
                             )
                             .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2184,7 +2259,6 @@ private fun EmbeddedLiveVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // 1. Previous Channel
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2193,7 +2267,7 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.07f))
+                                .background(OledSurfaceElevated)
                                 .testTag("live_prev_channel_button")
                         ) {
                             Icon(
@@ -2204,7 +2278,7 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         }
 
-                        // 2. Play / Pause (with subtle red glowing ring)
+                        // Play / Pause (Luminous Luxury Gold Circle)
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2213,25 +2287,19 @@ private fun EmbeddedLiveVideoPlayer(
                             },
                             modifier = Modifier
                                 .size(44.dp)
-                                .shadow(10.dp, CircleShape, spotColor = KrasRedBright)
+                                .shadow(10.dp, CircleShape, spotColor = LuxuryGold)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(KrasRed, Color(0xFF1A070B))
-                                    )
-                                )
-                                .border(1.4.dp, KrasRedBright, CircleShape)
+                                .background(GoldGradientBrush)
                                 .testTag("live_embedded_play_pause_button")
                         ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = Color.White,
+                                tint = KrasOnGold,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
 
-                        // 3. Next Channel
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2240,7 +2308,7 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.07f))
+                                .background(OledSurfaceElevated)
                                 .testTag("live_next_channel_button")
                         ) {
                             Icon(
@@ -2251,15 +2319,13 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         }
 
-                        // Subtle vertical divider inside pill
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(22.dp)
-                                .background(Color.White.copy(alpha = 0.14f))
+                                .background(OledHairline)
                         )
 
-                        // 4. Channel List Drawer Button
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2268,7 +2334,7 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.07f))
+                                .background(OledSurfaceElevated)
                                 .testTag("live_fullscreen_channels_button")
                         ) {
                             Icon(
@@ -2279,7 +2345,6 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         }
 
-                        // 5. Player Settings Button (Aspect Ratio, Audio, Subtitles, Stream Quality, Gestures)
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2289,21 +2354,17 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (showSettingsSheet) KrasRed.copy(alpha = 0.35f)
-                                    else Color.White.copy(alpha = 0.07f)
-                                )
+                                .background(if (showSettingsSheet) LuxuryGoldBadgeBg else OledSurfaceElevated)
                                 .testTag("live_player_settings_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Player Settings",
-                                tint = Color.White,
+                                tint = if (showSettingsSheet) LuxuryGold else Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        // 6. Screen Rotation Button (Choose Landscape or Portrait Fullscreen inside player)
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2313,17 +2374,14 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (showRotationSheet) KrasRed.copy(alpha = 0.35f)
-                                    else Color.White.copy(alpha = 0.07f)
-                                )
+                                .background(if (showRotationSheet) LuxuryGoldBadgeBg else OledSurfaceElevated)
                                 .testTag("live_rotation_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ScreenRotation,
                                 contentDescription = "Screen Rotation",
                                 tint = if (isFullscreen && fullscreenOrientation == FullscreenOrientation.PORTRAIT) {
-                                    KrasRedBright
+                                    LuxuryGold
                                 } else {
                                     Color.White
                                 },
@@ -2331,7 +2389,6 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         }
 
-                        // 7. Fullscreen Toggle Button (Default -> Landscape Fullscreen; Exit -> Restore layout)
                         IconButton(
                             onClick = {
                                 bumpInteraction()
@@ -2340,13 +2397,13 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.07f))
+                                .background(OledSurfaceElevated)
                                 .testTag(if (isFullscreen) "live_exit_fullscreen_button" else "live_embedded_fullscreen_button")
                         ) {
                             Icon(
                                 imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                                 contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
-                                tint = Color.White,
+                                tint = LuxuryGold,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -2354,7 +2411,6 @@ private fun EmbeddedLiveVideoPlayer(
                 }
             }
 
-            // Orientation Switch Feedback Pill
             OrientationTransitionBadge(
                 text = orientationFeedbackText,
                 modifier = Modifier
@@ -2362,7 +2418,6 @@ private fun EmbeddedLiveVideoPlayer(
                     .padding(top = 64.dp)
             )
 
-            // Floating Screen Rotation Selector Overlay (Landscape – Horizontal Fullscreen / Portrait – Vertical Fullscreen)
             ScreenRotationSelectorOverlay(
                 visible = showRotationSheet,
                 selectedOrientation = fullscreenOrientation,
@@ -2375,7 +2430,6 @@ private fun EmbeddedLiveVideoPlayer(
                 onDismiss = { showRotationSheet = false }
             )
 
-            // Floating Frosted-Glass Live Player Settings Sheet (Aspect Ratio, Quality, Audio, Subtitles, Gestures)
             AnimatedVisibility(
                 visible = showSettingsSheet,
                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
@@ -2416,6 +2470,7 @@ private fun EmbeddedLiveVideoPlayer(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleBackgroundPlayback(enabled)
                     },
+                    isArabic = isArabic,
                     onDismiss = { showSettingsSheet = false }
                 )
             }
@@ -2440,12 +2495,13 @@ private fun LivePlayerSettingsOverlay(
     onToggleSwipeGestures: (Boolean) -> Unit,
     backgroundPlaybackEnabled: Boolean,
     onToggleBackgroundPlayback: (Boolean) -> Unit,
+    isArabic: Boolean = true,
     onDismiss: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.76f))
+            .background(Color.Black.copy(alpha = 0.78f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -2461,12 +2517,8 @@ private fun LivePlayerSettingsOverlay(
                 .fillMaxWidth()
                 .heightIn(max = 420.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xF5101420), Color(0xFA090B12))
-                    )
-                )
-                .border(1.dp, KrasRedBright.copy(alpha = 0.42f), RoundedCornerShape(24.dp))
+                .background(OledSurfaceElevated)
+                .border(1.dp, LuxuryGold.copy(alpha = 0.48f), RoundedCornerShape(24.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -2488,11 +2540,11 @@ private fun LivePlayerSettingsOverlay(
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = null,
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Live Player Settings",
+                        text = if (isArabic) "إعدادات مشغل البث المباشر" else "Live Player Settings",
                         color = Color.White,
                         fontSize = 15.sp,
                         fontFamily = OutfitFontFamily,
@@ -2514,8 +2566,8 @@ private fun LivePlayerSettingsOverlay(
 
             // 1. Aspect Ratio Controls
             Text(
-                text = "Aspect Ratio",
-                color = TextSecondary,
+                text = if (isArabic) "نسبة العرض" else "Aspect Ratio",
+                color = LuxuryGoldText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2534,15 +2586,15 @@ private fun LivePlayerSettingsOverlay(
                         text = modeLabel,
                         isSelected = selected,
                         onClick = { onSelectAspectMode(mode) },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
             }
 
             // 2. Stream Quality Variants
             Text(
-                text = "Stream Quality",
-                color = TextSecondary,
+                text = if (isArabic) "جودة البث" else "Stream Quality",
+                color = LuxuryGoldText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2554,15 +2606,15 @@ private fun LivePlayerSettingsOverlay(
                         text = variant.label,
                         isSelected = selected,
                         onClick = { onSelectVideoVariant(variant) },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
             }
 
             // 3. Audio Tracks
             Text(
-                text = "Audio Track",
-                color = TextSecondary,
+                text = if (isArabic) "مسار الصوت" else "Audio Track",
+                color = LuxuryGoldText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2573,15 +2625,15 @@ private fun LivePlayerSettingsOverlay(
                         text = track.label,
                         isSelected = selected,
                         onClick = { onSelectAudioTrack(track) },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
             }
 
             // 4. Subtitles / CC
             Text(
-                text = "Subtitles / CC",
-                color = TextSecondary,
+                text = if (isArabic) "الترجمة (CC)" else "Subtitles / CC",
+                color = LuxuryGoldText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2592,7 +2644,7 @@ private fun LivePlayerSettingsOverlay(
                         text = sub.label,
                         isSelected = selected,
                         onClick = { onSelectSubtitleTrack(sub) },
-                        activeColor = KrasRed
+                        activeColor = LuxuryGold
                     )
                 }
             }
@@ -2602,7 +2654,7 @@ private fun LivePlayerSettingsOverlay(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
+                    .background(OledSurface)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -2615,18 +2667,18 @@ private fun LivePlayerSettingsOverlay(
                     Icon(
                         imageVector = Icons.Default.Swipe,
                         contentDescription = null,
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
                         Text(
-                            text = "Horizontal Swipe Channel Switch",
+                            text = if (isArabic) "تبديل القنوات بالسحب" else "Horizontal Swipe Channel Switch",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Swipe left or right on video to switch channels",
+                            text = if (isArabic) "اسحب يميناً أو يساراً لتغيير القناة" else "Swipe left or right on video to switch channels",
                             color = TextSecondary,
                             fontSize = 10.sp
                         )
@@ -2636,8 +2688,8 @@ private fun LivePlayerSettingsOverlay(
                     checked = swipeGesturesEnabled,
                     onCheckedChange = onToggleSwipeGestures,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = KrasRedBright,
-                        checkedTrackColor = KrasRedDark
+                        checkedThumbColor = KrasOnGold,
+                        checkedTrackColor = LuxuryGold
                     ),
                     modifier = Modifier.testTag("live_gesture_toggle_switch")
                 )
@@ -2648,7 +2700,7 @@ private fun LivePlayerSettingsOverlay(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
+                    .background(OledSurface)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -2661,18 +2713,18 @@ private fun LivePlayerSettingsOverlay(
                     Icon(
                         imageVector = Icons.Default.Audiotrack,
                         contentDescription = null,
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
                         Text(
-                            text = "Background Audio & Notification",
+                            text = if (isArabic) "تشغيل الصوت بالخلفية" else "Background Audio & Notification",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Keep live audio playing with One UI media controls",
+                            text = if (isArabic) "استمرار الصوت مع تحكم الإشعارات" else "Keep live audio playing with One UI media controls",
                             color = TextSecondary,
                             fontSize = 10.sp
                         )
@@ -2682,8 +2734,8 @@ private fun LivePlayerSettingsOverlay(
                     checked = backgroundPlaybackEnabled,
                     onCheckedChange = onToggleBackgroundPlayback,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = KrasRedBright,
-                        checkedTrackColor = KrasRedDark
+                        checkedThumbColor = KrasOnGold,
+                        checkedTrackColor = LuxuryGold
                     )
                 )
             }
@@ -2864,7 +2916,7 @@ fun LiveMiniPlayerOverlay(
                 Icon(
                     imageVector = Icons.Default.OpenInFull,
                     contentDescription = "Expand Live Player",
-                    tint = KrasRedBright,
+                    tint = LuxuryGold,
                     modifier = Modifier.size(18.dp)
                 )
             }
