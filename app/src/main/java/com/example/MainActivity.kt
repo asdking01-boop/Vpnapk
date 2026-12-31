@@ -363,18 +363,21 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         },
-                        confirmButton = {
+                                confirmButton = {
                             Button(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("Kras TV Crash Report", crashReportText))
                                     Toast.makeText(context, "Crash log copied to clipboard", Toast.LENGTH_SHORT).show()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = KrasRed)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LuxuryGold,
+                                    contentColor = KrasOnGold
+                                )
                             ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = KrasOnGold, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Copy", color = KrasOnGold, fontWeight = FontWeight.ExtraBold)
                             }
                         },
                         dismissButton = {
@@ -387,7 +390,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Dismiss", color = TextSecondary)
                             }
                         },
-                        containerColor = CinemaDark
+                        containerColor = OledSurfaceElevated
                     )
                 }
 
@@ -411,7 +414,7 @@ class MainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black)
+                        .background(OledBlack)
                 ) {
                     if (isLoginOpen && !isSplashActive) {
                         // Login / Account Manager Screen
@@ -428,7 +431,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onPerformLogin = { serverUrl, user, pass, callback ->
                                 viewModel.login(serverUrl, user, pass, callback)
-                            }
+                            },
+                            isArabic = isArabic
                         )
                     } else if (isSearchOpen && !isSplashActive) {
                     // Full Screen Global Search (Room-backed & LiveChannelOrder-sorted)
@@ -460,15 +464,12 @@ class MainActivity : ComponentActivity() {
                         },
                         onClose = { isSearchOpen = false },
                         liveChannelOrder = userSettings.liveChannelOrder,
-                        onSearchQueryChanged = { q -> viewModel.performSearch(q) }
+                        onSearchQueryChanged = { q -> viewModel.performSearch(q) },
+                        isArabic = isArabic
                     )
                 } else {
-                    // Main App Shell with Classic Original or Cinematic Premium 2.0 Floating Liquid Glass Navigation
-                    val shellBackground = if (premiumExperience.isPremiumStyle) {
-                        premiumExperience.palette.background
-                    } else {
-                        CinemaBlack
-                    }
+                    // Main App Shell — Unified Pure Black (#000000) & Mandatory 5-Item Luxury Gold Bottom Navigation
+                    val shellBackground = OledBlack
                     Scaffold(
                         modifier = Modifier
                             .fillMaxSize()
@@ -488,20 +489,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     currentScreen = screen
                                 }
-                                if (premiumExperience.liquidGlassNavigationActive) {
-                                    PremiumLiquidGlassNavBar(
-                                        currentScreen = currentScreen,
-                                        onScreenSelected = handleScreenSelect,
-                                        showReelsTab = premiumExperience.movieReelsActive,
-                                        isArabic = isArabic
-                                    )
-                                } else {
-                                    BottomNavBar(
-                                        currentScreen = currentScreen,
-                                        onScreenSelected = handleScreenSelect,
-                                        isArabic = isArabic
-                                    )
-                                }
+                                BottomNavBar(
+                                    currentScreen = currentScreen,
+                                    onScreenSelected = handleScreenSelect,
+                                    isArabic = isArabic
+                                )
                             }
                         }
                     ) { innerPadding ->
@@ -581,7 +573,8 @@ class MainActivity : ComponentActivity() {
                                         onLoadMore = { viewModel.loadMoreMovies() },
                                         onFilterChanged = { cat, q, rating, yr, qFilter, sortQ, sortOrder ->
                                             viewModel.filterMovies(cat, q, rating, yr, qFilter, sortQ, sortOrder)
-                                        }
+                                        },
+                                        isArabic = isArabic
                                     )
 
                                     NavScreen.SERIES -> SeriesScreen(
@@ -601,7 +594,8 @@ class MainActivity : ComponentActivity() {
                                         onLoadMore = { viewModel.loadMoreSeries() },
                                         onFilterChanged = { cat, q, rating, yr, qFilter, sortQ, sortOrder ->
                                             viewModel.filterSeries(cat, q, rating, yr, qFilter, sortQ, sortOrder)
-                                        }
+                                        },
+                                        isArabic = isArabic
                                     )
 
                                     NavScreen.REELS -> MovieReelsScreen(
@@ -666,7 +660,8 @@ class MainActivity : ComponentActivity() {
                                         onLoadMore = { viewModel.loadMoreLive() },
                                         onFilterChanged = { cat, q, qFilter, sortQ ->
                                             viewModel.filterLive(cat, q, qFilter, sortQ)
-                                        }
+                                        },
+                                        isArabic = isArabic
                                     )
 
                                     NavScreen.SETTINGS -> SettingsScreen(
@@ -700,7 +695,18 @@ class MainActivity : ComponentActivity() {
                                         onSyncSingleTypeClick = { type -> viewModel.syncSingleContentTypeManual(type) },
                                         tmdbDiagnosticsReport = tmdbDiagnosticsReport,
                                         onTestTmdbConnectionClick = { viewModel.runTmdbConnectionDiagnostics() },
-                                        onRefreshTmdbMetadataClick = { viewModel.refreshTmdbMetadataManual() }
+                                        onRefreshTmdbMetadataClick = { viewModel.refreshTmdbMetadataManual() },
+                                        favorites = favorites,
+                                        watchHistory = watchHistory,
+                                        onOpenMediaItem = { mediaItem ->
+                                            when (mediaItem.type) {
+                                                MediaType.MOVIE, MediaType.SERIES -> viewModel.showMediaDetails(mediaItem)
+                                                MediaType.LIVE -> {
+                                                    currentScreen = NavScreen.LIVE_TV
+                                                    viewModel.selectLiveChannel(mediaItem)
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                             }

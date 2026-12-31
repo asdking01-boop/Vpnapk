@@ -422,30 +422,33 @@ fun HomeScreen(
                             showHeroInfoDialog = null
                             onMediaClick(item)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                        shape = RoundedCornerShape(12.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuxuryGold,
+                            contentColor = KrasOnGold
+                        ),
+                        shape = RoundedCornerShape(50)
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = KrasOnGold,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Watch Now",
-                            color = Color.White,
+                            text = if (isArabic) "شاهد الآن" else "Watch Now",
+                            color = KrasOnGold,
                             fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showHeroInfoDialog = null }) {
-                        Text("Close", color = TextSecondary)
+                        Text(if (isArabic) "إغلاق" else "Close", color = TextSecondary)
                     }
                 },
-                containerColor = CinemaDark,
+                containerColor = OledSurfaceElevated,
                 shape = RoundedCornerShape(22.dp)
             )
         }

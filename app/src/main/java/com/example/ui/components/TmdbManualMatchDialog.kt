@@ -180,8 +180,11 @@ fun TmdbManualMatchDialog(
                 Button(
                     onClick = { onSearch(queryText, yearText) },
                     enabled = !isSearching && queryText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold
+                    ),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -189,25 +192,25 @@ fun TmdbManualMatchDialog(
                 ) {
                     if (isSearching) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = KrasOnGold,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isArabic) "جاري البحث في TMDb..." else "Searching TMDb...",
-                            color = Color.White,
+                            color = KrasOnGold,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     } else {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Search, contentDescription = null, tint = KrasOnGold, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "بحث في TMDb" else "Search TMDb",
-                            color = Color.White,
+                            color = KrasOnGold,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }

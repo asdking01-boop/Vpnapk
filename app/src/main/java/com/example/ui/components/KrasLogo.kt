@@ -236,11 +236,11 @@ private fun KrasLogoText(
     val crystalRedBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFFFF525D),
+                Color(0xFFFFF08A),
                 KrasRedBright,
                 KrasRed,
-                Color(0xFF9E040B),
-                Color(0xFF590206)
+                Color(0xFFE5A900),
+                Color(0xFF8C6200)
             )
         )
     }
@@ -248,9 +248,9 @@ private fun KrasLogoText(
     val extrusionBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF64748B),
-                Color(0xFF3B0205),
-                Color(0xFF1F0103)
+                Color(0xFF52441A),
+                Color(0xFF2B2208),
+                Color(0xFF141004)
             )
         )
     }
@@ -345,11 +345,11 @@ private fun KrasLogoLetter(
     val crystalRedBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFFFF525D),
+                Color(0xFFFFF08A),
                 KrasRedBright,
                 KrasRed,
-                Color(0xFF9E040B),
-                Color(0xFF590206)
+                Color(0xFFE5A900),
+                Color(0xFF8C6200)
             )
         )
     }
@@ -357,9 +357,9 @@ private fun KrasLogoLetter(
     val extrusionBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF64748B),
-                Color(0xFF3B0205),
-                Color(0xFF1F0103)
+                Color(0xFF52441A),
+                Color(0xFF2B2208),
+                Color(0xFF141004)
             )
         )
     }

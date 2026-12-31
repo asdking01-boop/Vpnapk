@@ -132,14 +132,14 @@ fun HeroBannerSkeleton(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(KrasRed)
+                        .background(LuxuryGold)
                         .clickable(onClick = onAccountClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.AccountCircle,
                         contentDescription = "Account Switcher",
-                        tint = Color.White,
+                        tint = KrasOnGold,
                         modifier = Modifier.size(24.dp)
                     )
                 }

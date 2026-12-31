@@ -47,9 +47,9 @@ import com.example.ui.theme.OutfitFontFamily
  */
 fun Modifier.liquidGlassPanel(
     cornerRadius: Dp = 18.dp,
-    tintColor: Color = Color(0xFF141824),
-    surfaceAlpha: Float = 0.68f,
-    borderAlpha: Float = 0.45f,
+    tintColor: Color = Color(0xFF121216),
+    surfaceAlpha: Float = 0.88f,
+    borderAlpha: Float = 0.35f,
     accentGlow: Color = Color.Transparent
 ): Modifier = this
     .clip(RoundedCornerShape(cornerRadius))
@@ -260,11 +260,29 @@ fun LiquidGlassChip(
                     }
                 )
                 onDrawBehind {
-                    drawRoundRect(brush = fillBrush, cornerRadius = corner)
                     drawRoundRect(
-                        brush = borderBrush,
+                        brush = if (isSelected) {
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    com.example.ui.theme.LuxuryGoldLight,
+                                    activeColor,
+                                    com.example.ui.theme.LuxuryGoldDeep
+                                )
+                            )
+                        } else {
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    com.example.ui.theme.OledSurface,
+                                    com.example.ui.theme.OledSurface
+                                )
+                            )
+                        },
+                        cornerRadius = corner
+                    )
+                    drawRoundRect(
+                        color = if (isSelected) activeColor else com.example.ui.theme.OledHairline,
                         cornerRadius = corner,
-                        style = Stroke(width = 1.dp.toPx())
+                        style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
             }
@@ -274,10 +292,10 @@ fun LiquidGlassChip(
     ) {
         Text(
             text = text,
-            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.85f),
+            color = if (isSelected) com.example.ui.theme.KrasOnGold else Color.White.copy(alpha = 0.88f),
             fontSize = 12.sp,
             fontFamily = OutfitFontFamily,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
             letterSpacing = 0.2.sp
         )
     }

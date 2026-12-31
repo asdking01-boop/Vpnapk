@@ -306,16 +306,17 @@ fun SeriesDetailsSheet(
                                 val isSelected = index == selectedSeasonIndex
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) KrasRed else CinemaCard)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) LuxuryGold else OledSurface)
+                                        .border(0.8.dp, if (isSelected) LuxuryGold else OledHairline, RoundedCornerShape(50))
                                         .clickable { selectedSeasonIndex = index }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = season.name,
-                                        color = Color.White,
+                                        color = if (isSelected) KrasOnGold else Color.White,
                                         fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
                                     )
                                 }
                             }

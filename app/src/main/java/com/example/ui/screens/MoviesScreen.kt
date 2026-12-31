@@ -21,20 +21,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -48,18 +44,17 @@ import com.example.data.model.Category
 import com.example.data.model.MediaItem
 import com.example.data.model.MediaSortOrder
 import com.example.data.model.WatchProgress
+import com.example.ui.components.KrasCountBadge
+import com.example.ui.components.KrasGoldPrimaryButton
+import com.example.ui.components.KrasGoldSearchBar
+import com.example.ui.components.KrasTopScreenHeader
 import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.MediaCard
-import com.example.ui.components.liquidGlassPanel
-import com.example.ui.premium.CinematicScreenBackdrop
 import com.example.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Formats the server addition timestamp badge without inventing dates when metadata is missing.
- */
 internal fun formatAddedDateBadge(timestampMs: Long): String {
     if (timestampMs <= 0L) {
         return "Recently Added"
@@ -72,10 +67,6 @@ internal fun formatAddedDateBadge(timestampMs: Long): String {
     return if (dateStr.isNotEmpty()) "Added • $dateStr" else "Recently Added"
 }
 
-/**
- * Computes the Latest 20 items for a category sorted strictly by actual server addition timestamp
- * (newest first) and deduplicated by id, streamId, and normalized category+title.
- */
 internal fun computeFallbackLatest20(
     items: List<MediaItem>,
     categoryId: String,
@@ -83,10 +74,10 @@ internal fun computeFallbackLatest20(
 ): List<MediaItem> {
     val categoryFiltered = items.filter { item ->
         categoryId == "all" ||
-                categoryId == "vod_all" ||
-                categoryId == "series_all" ||
-                item.categoryId == categoryId ||
-                item.categoryName.contains(categoryId, ignoreCase = true)
+            categoryId == "vod_all" ||
+            categoryId == "series_all" ||
+            item.categoryId == categoryId ||
+            item.categoryName.contains(categoryId, ignoreCase = true)
     }
     val sorted = categoryFiltered.sortedWith(
         compareByDescending<MediaItem> { it.addedTimestamp }
@@ -108,9 +99,6 @@ internal fun computeFallbackLatest20(
     return result
 }
 
-/**
- * Extracts distinct valid 4-digit release years from items, sorted with the latest available years first.
- */
 internal fun computeAvailableYears(
     providedYears: List<String>,
     items: List<MediaItem>,
@@ -120,10 +108,10 @@ internal fun computeAvailableYears(
     val fromItems = (items + latestItems)
         .filter { item ->
             selectedCategoryId == "all" ||
-                    selectedCategoryId == "vod_all" ||
-                    selectedCategoryId == "series_all" ||
-                    item.categoryId == selectedCategoryId ||
-                    item.categoryName.contains(selectedCategoryId, ignoreCase = true)
+                selectedCategoryId == "vod_all" ||
+                selectedCategoryId == "series_all" ||
+                item.categoryId == selectedCategoryId ||
+                item.categoryName.contains(selectedCategoryId, ignoreCase = true)
         }
         .map { it.year.trim() }
     return (providedYears + fromItems)
@@ -134,10 +122,6 @@ internal fun computeAvailableYears(
         .map { it.toString() }
 }
 
-/**
- * Applies the selected [MediaSortOrder] (and optional quality priority) to a list of [MediaItem]s.
- * Never confuses release year (`year`) with date added (`addedTimestamp`).
- */
 internal fun applyMediaSortOrder(
     items: List<MediaItem>,
     sortOrder: MediaSortOrder,
@@ -194,7 +178,8 @@ fun MoviesScreen(
     latestMoviesByCategoryMap: Map<String, List<MediaItem>> = emptyMap(),
     availableYears: List<String> = emptyList(),
     onLoadMore: (() -> Unit)? = null,
-    onFilterChanged: ((categoryId: String, query: String, minRating: Double, year: String, qualityFilter: String, sortByQuality: Boolean, sortOrder: MediaSortOrder) -> Unit)? = null
+    onFilterChanged: ((categoryId: String, query: String, minRating: Double, year: String, qualityFilter: String, sortByQuality: Boolean, sortOrder: MediaSortOrder) -> Unit)? = null,
+    isArabic: Boolean = true
 ) {
     var selectedCategoryId by rememberSaveable { mutableStateOf("all") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -222,15 +207,15 @@ fun MoviesScreen(
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
 
-    val activeCategoryName = remember(selectedCategoryId, categories) {
+    val activeCategoryName = remember(selectedCategoryId, categories, isArabic) {
         if (selectedCategoryId == "all" || selectedCategoryId == "vod_all") {
-            "All Movies"
+            if (isArabic) "جميع الأفلام" else "All Movies"
         } else {
-            categories.find { it.categoryId == selectedCategoryId }?.categoryName ?: "Selected Category"
+            categories.find { it.categoryId == selectedCategoryId }?.categoryName
+                ?: if (isArabic) "التصنيف المحدد" else "Selected Category"
         }
     }
 
-    // Trigger filter update when controls change
     LaunchedEffect(
         selectedCategoryId,
         searchQuery,
@@ -251,7 +236,6 @@ fun MoviesScreen(
         )
     }
 
-    // Resolve the Recently Added (Latest 20) Movies for the active category (sorted by server date_added, newest first)
     val resolvedLatest20Movies = remember(
         latestMoviesForCategory,
         latestMoviesByCategoryMap,
@@ -266,7 +250,6 @@ fun MoviesScreen(
         }
     }
 
-    // Dynamic available release years for the active category (latest available years first)
     val effectiveAvailableYears = remember(
         availableYears,
         movies,
@@ -301,12 +284,12 @@ fun MoviesScreen(
         } else {
             val filtered = movies.filter { movie ->
                 val matchCategory = selectedCategoryId == "all" ||
-                        selectedCategoryId == "vod_all" ||
-                        movie.categoryId == selectedCategoryId ||
-                        movie.categoryName.contains(selectedCategoryId, ignoreCase = true)
+                    selectedCategoryId == "vod_all" ||
+                    movie.categoryId == selectedCategoryId ||
+                    movie.categoryName.contains(selectedCategoryId, ignoreCase = true)
                 val matchSearch = searchQuery.isEmpty() ||
-                        movie.name.contains(searchQuery, ignoreCase = true) ||
-                        movie.genre.contains(searchQuery, ignoreCase = true)
+                    movie.name.contains(searchQuery, ignoreCase = true) ||
+                    movie.genre.contains(searchQuery, ignoreCase = true)
                 val matchRating = movie.rating >= minRating
                 val matchYear = selectedYear == "All" || movie.year == selectedYear
                 val matchQuality = QualityDetector.matchesQualityFilter(
@@ -321,8 +304,8 @@ fun MoviesScreen(
         if (showOnlyLatest20) {
             val filteredLatest = baseSource.filter { movie ->
                 val matchSearch = searchQuery.isEmpty() ||
-                        movie.name.contains(searchQuery, ignoreCase = true) ||
-                        movie.genre.contains(searchQuery, ignoreCase = true)
+                    movie.name.contains(searchQuery, ignoreCase = true) ||
+                    movie.genre.contains(searchQuery, ignoreCase = true)
                 val matchRating = movie.rating >= minRating
                 val matchYear = selectedYear == "All" || movie.year == selectedYear
                 val matchQuality = QualityDetector.matchesQualityFilter(
@@ -337,7 +320,6 @@ fun MoviesScreen(
         }
     }
 
-    // Scroll pagination triggers
     LaunchedEffect(gridState.canScrollForward, filteredMovies.size, showOnlyLatest20) {
         if (!showOnlyLatest20) {
             val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
@@ -356,18 +338,10 @@ fun MoviesScreen(
         }
     }
 
-    val ambientPosterUrl = remember(resolvedLatest20Movies, filteredMovies) {
-        (resolvedLatest20Movies.firstOrNull() ?: filteredMovies.firstOrNull())?.let {
-            it.backdrop.ifBlank { it.streamIcon }
-        }
-    }
-
     if (showLatest20ViewAllScreen) {
-        BackHandler {
-            showLatest20ViewAllScreen = false
-        }
+        BackHandler { showLatest20ViewAllScreen = false }
         Latest20DedicatedGridScreen(
-            title = "Recently Added Movies",
+            title = if (isArabic) "أحدث الأفلام المضافة" else "Recently Added Movies",
             categoryLabel = activeCategoryName,
             items = resolvedLatest20Movies,
             cardStyle = cardStyle,
@@ -376,535 +350,517 @@ fun MoviesScreen(
             onItemClick = onMovieClick,
             watchHistory = watchHistory,
             onBack = { showLatest20ViewAllScreen = false },
-            screenTestTag = "latest_movies_grid_screen"
+            screenTestTag = "latest_movies_grid_screen",
+            isArabic = isArabic
         )
         return
     }
 
-    val moviesScrollParallaxPx by remember {
-        derivedStateOf {
-            (gridState.firstVisibleItemIndex * 180f + gridState.firstVisibleItemScrollOffset.toFloat())
-                .coerceIn(0f, 600f)
-        }
-    }
+    val hasActiveExtraFilter = minRating > 0.0 ||
+        selectedYear != "All" ||
+        selectedQualityFilter != "All" ||
+        sortByQuality ||
+        selectedSortOrder != MediaSortOrder.RECENTLY_ADDED ||
+        showOnlyLatest20
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(OledBlack)
             .testTag("movies_screen")
     ) {
-        CinematicScreenBackdrop(
-            imageUrl = ambientPosterUrl,
-            scrollOffsetPx = moviesScrollParallaxPx,
-            ambientAlpha = 0.28f
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            // Top Header with Liquid Glass Search and Filter
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = "Search movies, genres...",
-                            color = TextSecondary,
-                            fontSize = 13.sp
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = "Search", tint = KrasRedBright)
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = KrasRedBright,
-                        unfocusedBorderColor = GlassBorder,
-                        focusedContainerColor = Color(0x8810131C),
-                        unfocusedContainerColor = Color(0x6610131C),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("movies_search_input")
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                val hasActiveExtraFilter = minRating > 0.0 ||
-                        selectedYear != "All" ||
-                        selectedQualityFilter != "All" ||
-                        sortByQuality ||
-                        selectedSortOrder != MediaSortOrder.RECENTLY_ADDED ||
-                        showOnlyLatest20
+        // Unified Pure Black & Luxury Gold Header
+        KrasTopScreenHeader(
+            title = if (isArabic) "أفلام" else "Movies",
+            count = totalCount.coerceAtLeast(filteredMovies.size),
+            actions = {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .liquidGlassPanel(
-                            cornerRadius = 16.dp,
-                            tintColor = if (hasActiveExtraFilter) KrasRed else Color(0xFF141824),
-                            surfaceAlpha = if (hasActiveExtraFilter) 0.85f else 0.65f,
-                            borderAlpha = 0.55f
-                        )
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (hasActiveExtraFilter) LuxuryGold else OledSurface)
+                        .border(0.8.dp, if (hasActiveExtraFilter) LuxuryGold else OledHairline, CircleShape)
                         .clickable { showFilterDialog = true }
                         .testTag("movies_filter_button"),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.FilterList,
-                        contentDescription = "Filter & Sort",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                        contentDescription = if (isArabic) "تصفية وترتيب" else "Filter & Sort",
+                        tint = if (hasActiveExtraFilter) KrasOnGold else LuxuryGold,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
+        )
 
-            // Category Chips Row
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item(key = "cat_all_movies") {
-                    LiquidGlassChip(
-                        text = "All Movies",
-                        isSelected = selectedCategoryId == "all",
-                        onClick = { selectedCategoryId = "all" },
-                        activeColor = MaterialTheme.colorScheme.primary
-                    )
-                }
+        // Search Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            KrasGoldSearchBar(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = if (isArabic) "ابحث في الأفلام، التصنيفات..." else "Search movies, genres...",
+                modifier = Modifier.testTag("movies_search_input")
+            )
+        }
 
-                items(categories.filter { !it.categoryId.equals("vod_all", ignoreCase = true) }, key = { it.categoryId }) { cat ->
-                    LiquidGlassChip(
-                        text = cat.categoryName,
-                        isSelected = selectedCategoryId == cat.categoryId,
-                        onClick = { selectedCategoryId = cat.categoryId },
-                        activeColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("movie_category_chip_${cat.categoryId}")
-                    )
-                }
+        // Category Chips Row
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "cat_all_movies") {
+                LiquidGlassChip(
+                    text = if (isArabic) "الكل" else "All Movies",
+                    isSelected = selectedCategoryId == "all",
+                    onClick = { selectedCategoryId = "all" },
+                    activeColor = LuxuryGold
+                )
             }
 
-            // Sort Selector + Release Year Filter Row (Latest available years first, combinable with sorting)
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("movies_year_filter_row")
-            ) {
-                item(key = "movies_sort_selector") {
-                    Box {
-                        LiquidGlassChip(
-                            text = "Sort: ${selectedSortOrder.shortLabel} ▾",
-                            isSelected = selectedSortOrder != MediaSortOrder.RECENTLY_ADDED,
-                            onClick = { showSortMenu = true },
-                            activeColor = KrasRed,
-                            modifier = Modifier.testTag("movies_sort_order_chip")
-                        )
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false },
-                            modifier = Modifier.background(CinemaDark)
-                        ) {
-                            MediaSortOrder.entries.forEach { orderOption ->
-                                val isCurrent = selectedSortOrder == orderOption
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            if (isCurrent) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = KrasRedBright,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            Text(
-                                                text = orderOption.label,
-                                                color = if (isCurrent) KrasRedBright else Color.White,
-                                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                                fontSize = 13.sp
+            items(categories.filter { !it.categoryId.equals("vod_all", ignoreCase = true) }, key = { it.categoryId }) { cat ->
+                LiquidGlassChip(
+                    text = cat.categoryName,
+                    isSelected = selectedCategoryId == cat.categoryId,
+                    onClick = { selectedCategoryId = cat.categoryId },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movie_category_chip_${cat.categoryId}")
+                )
+            }
+        }
+
+        // Sort Selector + Release Year Row
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.testTag("movies_year_filter_row")
+        ) {
+            item(key = "movies_sort_selector") {
+                Box {
+                    LiquidGlassChip(
+                        text = if (isArabic) "ترتيب: ${selectedSortOrder.shortLabel} ▾" else "Sort: ${selectedSortOrder.shortLabel} ▾",
+                        isSelected = selectedSortOrder != MediaSortOrder.RECENTLY_ADDED,
+                        onClick = { showSortMenu = true },
+                        activeColor = LuxuryGold,
+                        modifier = Modifier.testTag("movies_sort_order_chip")
+                    )
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false },
+                        modifier = Modifier
+                            .background(OledSurfaceElevated)
+                            .border(0.8.dp, OledHairline, RoundedCornerShape(8.dp))
+                    ) {
+                        MediaSortOrder.entries.forEach { orderOption ->
+                            val isCurrent = selectedSortOrder == orderOption
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (isCurrent) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = LuxuryGold,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
-                                    },
-                                    onClick = {
-                                        selectedSortOrderName = orderOption.name
-                                        showSortMenu = false
-                                    },
-                                    modifier = Modifier.testTag("movies_sort_option_${orderOption.name}")
-                                )
-                            }
+                                        Text(
+                                            text = orderOption.label,
+                                            color = if (isCurrent) LuxuryGold else Color.White,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    selectedSortOrderName = orderOption.name
+                                    showSortMenu = false
+                                },
+                                modifier = Modifier.testTag("movies_sort_option_${orderOption.name}")
+                            )
                         }
                     }
                 }
-
-                item(key = "year_all_movies") {
-                    LiquidGlassChip(
-                        text = "All Years",
-                        isSelected = selectedYear == "All",
-                        onClick = { selectedYear = "All" },
-                        activeColor = KrasRed,
-                        modifier = Modifier.testTag("movies_year_chip_All")
-                    )
-                }
-
-                items(effectiveAvailableYears, key = { "yr_$it" }) { yr ->
-                    LiquidGlassChip(
-                        text = yr,
-                        isSelected = selectedYear == yr,
-                        onClick = { selectedYear = if (selectedYear == yr) "All" else yr },
-                        activeColor = KrasRedBright,
-                        modifier = Modifier.testTag("movies_year_chip_$yr")
-                    )
-                }
             }
 
-            // Recently Added 20 Quick Filter + Quality Filter & Sort by Quality Chip Row
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("movies_quality_filter_row")
-            ) {
-                item(key = "latest_20_movies_chip") {
-                    LiquidGlassChip(
-                        text = "★ Recently Added (20)",
-                        isSelected = showOnlyLatest20,
-                        onClick = { showOnlyLatest20 = !showOnlyLatest20 },
-                        activeColor = KrasRedBright,
-                        modifier = Modifier.testTag("movies_latest_20_chip")
-                    )
-                }
-
-                items(qualityFilterOptions, key = { "q_$it" }) { qOpt ->
-                    val isSelected = selectedQualityFilter == qOpt
-                    val activeColor = when (qOpt) {
-                        "4K" -> Badge4K
-                        "FHD" -> BadgeFHD
-                        "HD" -> BadgeHD
-                        "SD" -> BadgeSD
-                        else -> KrasRed
-                    }
-                    LiquidGlassChip(
-                        text = if (qOpt == "All") "All Quality" else qOpt,
-                        isSelected = isSelected,
-                        onClick = { selectedQualityFilter = qOpt },
-                        activeColor = activeColor,
-                        modifier = Modifier.testTag("movies_quality_chip_$qOpt")
-                    )
-                }
-
-                item(key = "sort_by_quality") {
-                    LiquidGlassChip(
-                        text = if (sortByQuality) "Quality Priority ↓" else "Quality Priority",
-                        isSelected = sortByQuality,
-                        onClick = { sortByQuality = !sortByQuality },
-                        activeColor = KrasRed,
-                        modifier = Modifier.testTag("movies_sort_by_quality_chip")
-                    )
-                }
-            }
-
-            // Results Count & Active Sort/Filter Summary
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val yearSuffix = if (selectedYear != "All") " • Year: $selectedYear" else ""
-                Text(
-                    text = if (showOnlyLatest20) {
-                        "Recently Added (${filteredMovies.size}) in $activeCategoryName$yearSuffix"
-                    } else {
-                        "${totalCount.coerceAtLeast(filteredMovies.size)} Movies in $activeCategoryName$yearSuffix • ${selectedSortOrder.label}"
-                    },
-                    color = TextSecondary,
-                    fontSize = 11.sp,
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+            item(key = "year_all_movies") {
+                LiquidGlassChip(
+                    text = if (isArabic) "كل السنوات" else "All Years",
+                    isSelected = selectedYear == "All",
+                    onClick = { selectedYear = "All" },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movies_year_chip_All")
                 )
-                if (minRating > 0.0 ||
-                    selectedYear != "All" ||
-                    selectedQualityFilter != "All" ||
-                    sortByQuality ||
-                    selectedSortOrder != MediaSortOrder.RECENTLY_ADDED ||
-                    showOnlyLatest20
+            }
+
+            items(effectiveAvailableYears, key = { "yr_$it" }) { yr ->
+                LiquidGlassChip(
+                    text = yr,
+                    isSelected = selectedYear == yr,
+                    onClick = { selectedYear = if (selectedYear == yr) "All" else yr },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movies_year_chip_$yr")
+                )
+            }
+        }
+
+        // Recently Added (20) + Quality Filter Row
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.testTag("movies_quality_filter_row")
+        ) {
+            item(key = "latest_20_movies_chip") {
+                LiquidGlassChip(
+                    text = if (isArabic) "★ أحدث الإضافات (20)" else "★ Recently Added (20)",
+                    isSelected = showOnlyLatest20,
+                    onClick = { showOnlyLatest20 = !showOnlyLatest20 },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movies_latest_20_chip")
+                )
+            }
+
+            items(qualityFilterOptions, key = { "q_$it" }) { qOpt ->
+                val isSelected = selectedQualityFilter == qOpt
+                LiquidGlassChip(
+                    text = if (qOpt == "All") (if (isArabic) "كل الجودات" else "All Quality") else qOpt,
+                    isSelected = isSelected,
+                    onClick = { selectedQualityFilter = qOpt },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movies_quality_chip_$qOpt")
+                )
+            }
+
+            item(key = "sort_by_quality") {
+                LiquidGlassChip(
+                    text = if (sortByQuality) {
+                        if (isArabic) "أولوية الجودة ↓" else "Quality Priority ↓"
+                    } else {
+                        if (isArabic) "أولوية الجودة" else "Quality Priority"
+                    },
+                    isSelected = sortByQuality,
+                    onClick = { sortByQuality = !sortByQuality },
+                    activeColor = LuxuryGold,
+                    modifier = Modifier.testTag("movies_sort_by_quality_chip")
+                )
+            }
+        }
+
+        // Results Summary + Reset
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val yearSuffix = if (selectedYear != "All") " • $selectedYear" else ""
+            Text(
+                text = if (showOnlyLatest20) {
+                    if (isArabic) "أحدث الإضافات (${filteredMovies.size}) في $activeCategoryName$yearSuffix"
+                    else "Recently Added (${filteredMovies.size}) in $activeCategoryName$yearSuffix"
+                } else {
+                    if (isArabic) "${totalCount.coerceAtLeast(filteredMovies.size)} فيلم في $activeCategoryName$yearSuffix"
+                    else "${totalCount.coerceAtLeast(filteredMovies.size)} Movies in $activeCategoryName$yearSuffix • ${selectedSortOrder.label}"
+                },
+                color = LuxuryGoldText,
+                fontSize = 12.sp,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (hasActiveExtraFilter) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isArabic) "إعادة ضبط" else "Reset",
+                    color = LuxuryGold,
+                    fontSize = 12.sp,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable {
+                            minRating = 0.0
+                            selectedYear = "All"
+                            selectedQualityFilter = "All"
+                            sortByQuality = false
+                            selectedSortOrderName = MediaSortOrder.RECENTLY_ADDED.name
+                            showOnlyLatest20 = false
+                        }
+                        .testTag("movies_clear_filters_button")
+                )
+            }
+        }
+
+        // Content Grid / List
+        if (filteredMovies.isEmpty() && resolvedLatest20Movies.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(OledSurface)
+                        .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 24.dp, vertical = 22.dp)
                 ) {
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Reset",
-                        color = KrasRedBright,
-                        fontSize = 11.sp,
+                        text = if (isArabic) "لا توجد أفلام مطابقة للبحث" else "No movies match your filter",
+                        color = Color.White,
+                        fontSize = 16.sp,
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clickable {
-                                minRating = 0.0
-                                selectedYear = "All"
-                                selectedQualityFilter = "All"
-                                sortByQuality = false
-                                selectedSortOrderName = MediaSortOrder.RECENTLY_ADDED.name
-                                showOnlyLatest20 = false
-                            }
-                            .testTag("movies_clear_filters_button")
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isArabic) "جرّب تغيير البحث أو التصنيف أو سنة الإصدار" else "Try clearing your search, release year, or category filter",
+                        color = TextSecondary,
+                        fontSize = 12.sp
                     )
                 }
             }
+        } else {
+            val minGridColWidth = when {
+                cardStyle == CardStyle.WIDE -> if (isTvOrLargeScreen) 210.dp else 180.dp
+                isTvOrLargeScreen -> 142.dp
+                else -> 118.dp
+            }
 
-            // Movies Content: "Recently Added" (Latest 20) Section at the Top of EVERY Category + Full Category Library Below
-            if (filteredMovies.isEmpty() && resolvedLatest20Movies.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
+            if (cardStyle == CardStyle.COMPACT) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .liquidGlassPanel(cornerRadius = 20.dp)
-                            .padding(horizontal = 24.dp, vertical = 20.dp)
-                    ) {
-                        Text(
-                            text = "No movies match your filter",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Try clearing your search, release year, or category filter",
-                            color = TextSecondary,
-                            fontSize = 12.sp
+                    if (resolvedLatest20Movies.isNotEmpty() && searchQuery.isEmpty() && !showOnlyLatest20) {
+                        item(key = "latest_20_movies_carousel_header") {
+                            Latest20CarouselSection(
+                                sectionTitle = if (isArabic) "أحدث الإضافات" else "Recently Added",
+                                categoryLabel = activeCategoryName,
+                                items = resolvedLatest20Movies,
+                                isFavorite = isFavorite,
+                                onToggleFavorite = onToggleFavorite,
+                                onItemClick = onMovieClick,
+                                watchHistory = watchHistory,
+                                onViewAllClick = { showLatest20ViewAllScreen = true },
+                                carouselTestTag = "latest_movies_carousel",
+                                viewAllTestTag = "latest_movies_view_all",
+                                isArabic = isArabic
+                            )
+                        }
+
+                        item(key = "complete_library_header_compact") {
+                            CompleteCategoryLibraryHeader(
+                                categoryLabel = activeCategoryName,
+                                sortLabel = selectedSortOrder.label,
+                                selectedYear = selectedYear,
+                                isArabic = isArabic
+                            )
+                        }
+                    }
+
+                    items(filteredMovies, key = { it.id }) { movie ->
+                        MediaCard(
+                            item = movie,
+                            onClick = { onMovieClick(movie) },
+                            cardStyle = CardStyle.COMPACT,
+                            isFavorite = isFavorite(movie.id),
+                            onToggleFavorite = { onToggleFavorite(movie) },
+                            watchProgress = watchHistory.find { it.mediaId == movie.id }
                         )
                     }
                 }
             } else {
-                val minGridColWidth = when {
-                    cardStyle == CardStyle.WIDE -> if (isTvOrLargeScreen) 210.dp else 180.dp
-                    isTvOrLargeScreen -> 142.dp
-                    else -> 118.dp
-                }
-
-                if (cardStyle == CardStyle.COMPACT) {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        if (resolvedLatest20Movies.isNotEmpty() && searchQuery.isEmpty() && !showOnlyLatest20) {
-                            item(key = "latest_20_movies_carousel_header") {
-                                Latest20CarouselSection(
-                                    sectionTitle = "Recently Added",
-                                    categoryLabel = activeCategoryName,
-                                    items = resolvedLatest20Movies,
-                                    isFavorite = isFavorite,
-                                    onToggleFavorite = onToggleFavorite,
-                                    onItemClick = onMovieClick,
-                                    watchHistory = watchHistory,
-                                    onViewAllClick = { showLatest20ViewAllScreen = true },
-                                    carouselTestTag = "latest_movies_carousel",
-                                    viewAllTestTag = "latest_movies_view_all"
-                                )
-                            }
-
-                            item(key = "complete_library_header_compact") {
-                                CompleteCategoryLibraryHeader(
-                                    categoryLabel = activeCategoryName,
-                                    sortLabel = selectedSortOrder.label,
-                                    selectedYear = selectedYear
-                                )
-                            }
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = minGridColWidth),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (resolvedLatest20Movies.isNotEmpty() && searchQuery.isEmpty() && !showOnlyLatest20) {
+                        item(
+                            key = "latest_20_movies_carousel_span",
+                            span = { GridItemSpan(maxLineSpan) }
+                        ) {
+                            Latest20CarouselSection(
+                                sectionTitle = if (isArabic) "أحدث الإضافات" else "Recently Added",
+                                categoryLabel = activeCategoryName,
+                                items = resolvedLatest20Movies,
+                                isFavorite = isFavorite,
+                                onToggleFavorite = onToggleFavorite,
+                                onItemClick = onMovieClick,
+                                watchHistory = watchHistory,
+                                onViewAllClick = { showLatest20ViewAllScreen = true },
+                                carouselTestTag = "latest_movies_carousel",
+                                viewAllTestTag = "latest_movies_view_all",
+                                isArabic = isArabic
+                            )
                         }
 
-                        items(filteredMovies, key = { it.id }) { movie ->
-                            MediaCard(
-                                item = movie,
-                                onClick = { onMovieClick(movie) },
-                                cardStyle = CardStyle.COMPACT,
-                                isFavorite = isFavorite(movie.id),
-                                onToggleFavorite = { onToggleFavorite(movie) },
-                                watchProgress = watchHistory.find { it.mediaId == movie.id }
+                        item(
+                            key = "complete_library_header_span",
+                            span = { GridItemSpan(maxLineSpan) }
+                        ) {
+                            CompleteCategoryLibraryHeader(
+                                categoryLabel = activeCategoryName,
+                                sortLabel = selectedSortOrder.label,
+                                selectedYear = selectedYear,
+                                isArabic = isArabic
                             )
                         }
                     }
-                } else {
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(minSize = minGridColWidth),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        if (resolvedLatest20Movies.isNotEmpty() && searchQuery.isEmpty() && !showOnlyLatest20) {
-                            item(
-                                key = "latest_20_movies_carousel_span",
-                                span = { GridItemSpan(maxLineSpan) }
-                            ) {
-                                Latest20CarouselSection(
-                                    sectionTitle = "Recently Added",
-                                    categoryLabel = activeCategoryName,
-                                    items = resolvedLatest20Movies,
-                                    isFavorite = isFavorite,
-                                    onToggleFavorite = onToggleFavorite,
-                                    onItemClick = onMovieClick,
-                                    watchHistory = watchHistory,
-                                    onViewAllClick = { showLatest20ViewAllScreen = true },
-                                    carouselTestTag = "latest_movies_carousel",
-                                    viewAllTestTag = "latest_movies_view_all"
-                                )
-                            }
 
-                            item(
-                                key = "complete_library_header_span",
-                                span = { GridItemSpan(maxLineSpan) }
-                            ) {
-                                CompleteCategoryLibraryHeader(
-                                    categoryLabel = activeCategoryName,
-                                    sortLabel = selectedSortOrder.label,
-                                    selectedYear = selectedYear
-                                )
-                            }
-                        }
-
-                        items(filteredMovies, key = { it.id }) { movie ->
-                            MediaCard(
-                                item = movie,
-                                onClick = { onMovieClick(movie) },
-                                cardStyle = cardStyle,
-                                isFavorite = isFavorite(movie.id),
-                                onToggleFavorite = { onToggleFavorite(movie) },
-                                watchProgress = watchHistory.find { it.mediaId == movie.id }
-                            )
-                        }
+                    items(filteredMovies, key = { it.id }) { movie ->
+                        MediaCard(
+                            item = movie,
+                            onClick = { onMovieClick(movie) },
+                            cardStyle = cardStyle,
+                            isFavorite = isFavorite(movie.id),
+                            onToggleFavorite = { onToggleFavorite(movie) },
+                            watchProgress = watchHistory.find { it.mediaId == movie.id }
+                        )
                     }
                 }
             }
         }
     }
 
-    // Filter & Sort Dialog
+    // Luxury Black & Gold Filter & Sort Dialog
     if (showFilterDialog) {
         AlertDialog(
             onDismissRequest = { showFilterDialog = false },
             title = {
                 Text(
-                    text = "Sort & Filter Movies",
+                    text = if (isArabic) "تصفية وترتيب الأفلام" else "Sort & Filter Movies",
                     color = Color.White,
                     fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Sort Order:", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        if (isArabic) "ترتيب حسب:" else "Sort Order:",
+                        color = LuxuryGoldText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MediaSortOrder.entries.forEach { orderOpt ->
                             val isSel = selectedSortOrder == orderOpt
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) KrasRed else CinemaCard)
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSel) LuxuryGold else OledSurface)
+                                    .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(12.dp))
                                     .clickable { selectedSortOrderName = orderOpt.name }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
                                     text = orderOpt.label,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                    color = if (isSel) KrasOnGold else Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium
                                 )
                                 if (isSel) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
+                                        tint = KrasOnGold,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    Text("Release Year (Latest Available First):", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        if (isArabic) "سنة الإصدار:" else "Release Year:",
+                        color = LuxuryGoldText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val yearDialogOptions = listOf("All") + effectiveAvailableYears.ifEmpty {
-                            listOf("2025", "2024", "2023", "2022")
+                            listOf("2026", "2025", "2024", "2023")
                         }
                         items(yearDialogOptions, key = { "dlg_yr_$it" }) { yr ->
                             val isSel = selectedYear == yr
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) KrasRed else CinemaCard)
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSel) LuxuryGold else OledSurface)
+                                    .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(50))
                                     .clickable { selectedYear = yr }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = if (yr == "All") "All Years" else yr,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
+                                    text = if (yr == "All") (if (isArabic) "الكل" else "All Years") else yr,
+                                    color = if (isSel) KrasOnGold else Color.White,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
 
-                    Text("Minimum Rating:", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        if (isArabic) "الحد الأدنى للتقييم:" else "Minimum Rating:",
+                        color = LuxuryGoldText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(0.0 to "All", 7.0 to "★ 7+", 8.0 to "★ 8+", 9.0 to "★ 9+").forEach { (rating, label) ->
+                        listOf(0.0 to (if (isArabic) "الكل" else "All"), 7.0 to "★ 7+", 8.0 to "★ 8+", 9.0 to "★ 9+").forEach { (rating, label) ->
                             val isSel = minRating == rating
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) KrasRed else CinemaCard)
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSel) LuxuryGold else OledSurface)
+                                    .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(50))
                                     .clickable { minRating = rating }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 11.dp, vertical = 7.dp)
                             ) {
-                                Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    label,
+                                    color = if (isSel) KrasOnGold else Color.White,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(
+                KrasGoldPrimaryButton(
+                    text = if (isArabic) "تطبيق" else "Apply",
                     onClick = { showFilterDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed)
-                ) {
-                    Text("Apply", color = Color.White)
-                }
+                    height = 42.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -915,10 +871,10 @@ fun MoviesScreen(
                     selectedSortOrderName = MediaSortOrder.RECENTLY_ADDED.name
                     showFilterDialog = false
                 }) {
-                    Text("Reset", color = TextSecondary)
+                    Text(if (isArabic) "إعادة ضبط" else "Reset", color = TextSecondary)
                 }
             },
-            containerColor = CinemaDark
+            containerColor = OledSurfaceElevated
         )
     }
 }
@@ -927,32 +883,37 @@ fun MoviesScreen(
 internal fun CompleteCategoryLibraryHeader(
     categoryLabel: String,
     sortLabel: String,
-    selectedYear: String
+    selectedYear: String,
+    isArabic: Boolean = true
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 2.dp),
+            .padding(top = 6.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = if (selectedYear == "All") {
-                "Complete Library • $categoryLabel"
+                if (isArabic) "المكتبة الكاملة • $categoryLabel" else "Complete Library • $categoryLabel"
             } else {
-                "Complete Library • $categoryLabel ($selectedYear)"
+                if (isArabic) "المكتبة الكاملة • $categoryLabel ($selectedYear)" else "Complete Library • $categoryLabel ($selectedYear)"
             },
             color = Color.White,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = sortLabel,
-            color = KrasRedBright,
-            fontSize = 11.sp,
+            color = LuxuryGold,
+            fontSize = 11.5.sp,
             fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -968,18 +929,16 @@ internal fun Latest20CarouselSection(
     watchHistory: List<WatchProgress>,
     onViewAllClick: () -> Unit,
     carouselTestTag: String,
-    viewAllTestTag: String
+    viewAllTestTag: String,
+    isArabic: Boolean = true
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .liquidGlassPanel(
-                cornerRadius = 18.dp,
-                surfaceAlpha = 0.55f,
-                borderAlpha = 0.38f,
-                accentGlow = KrasRed
-            )
+            .padding(bottom = 10.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(OledSurface)
+            .border(0.8.dp, OledHairline, RoundedCornerShape(18.dp))
             .padding(vertical = 12.dp)
             .testTag(carouselTestTag)
     ) {
@@ -993,41 +952,29 @@ internal fun Latest20CarouselSection(
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "$sectionTitle in $categoryLabel",
+                        text = "$sectionTitle • $categoryLabel",
                         color = Color.White,
                         fontSize = 15.sp,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(KrasRed.copy(alpha = 0.25f))
-                            .border(0.8.dp, KrasRedBright.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "LATEST ${items.size}",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    KrasCountBadge(count = items.size)
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Latest ${items.size} added to $categoryLabel • Newest additions first",
+                    text = if (isArabic) "أحدث ${items.size} إضافة • الأحدث أولاً" else "Latest ${items.size} added • Newest additions first",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -1035,28 +982,30 @@ internal fun Latest20CarouselSection(
                 )
             }
 
+            Spacer(modifier = Modifier.width(8.dp))
+
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(KrasRed.copy(alpha = 0.2f))
-                    .border(1.dp, KrasRedBright.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(50))
+                    .background(LuxuryGoldBadgeBg)
+                    .border(0.8.dp, LuxuryGold.copy(alpha = 0.45f), RoundedCornerShape(50))
                     .clickable(onClick = onViewAllClick)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
                     .testTag(viewAllTestTag),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "View All",
-                    color = Color.White,
+                    text = if (isArabic) "عرض الكل" else "View All",
+                    color = LuxuryGold,
                     fontSize = 11.sp,
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "View All",
-                    tint = KrasRedBright,
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = if (isArabic) "عرض الكل" else "View All",
+                    tint = LuxuryGold,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -1105,25 +1054,20 @@ internal fun Latest20PosterItem(
                 watchProgress = watchProgress
             )
 
-            // Rank Badge
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 34.dp, start = 6.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(KrasRed, Color(0xCC12141E))
-                        )
-                    )
-                    .border(0.6.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .padding(top = 8.dp, start = 8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LuxuryGold)
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "#$rank",
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    color = KrasOnGold,
+                    fontSize = 10.sp,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Black
                 )
             }
         }
@@ -1140,13 +1084,13 @@ internal fun Latest20PosterItem(
             Icon(
                 imageVector = Icons.Default.Schedule,
                 contentDescription = null,
-                tint = KrasRedBright,
+                tint = LuxuryGoldText,
                 modifier = Modifier.size(11.dp)
             )
             Text(
                 text = formatAddedDateBadge(item.addedTimestamp),
                 color = TextSecondary,
-                fontSize = 9.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1166,114 +1110,81 @@ internal fun Latest20DedicatedGridScreen(
     onItemClick: (MediaItem) -> Unit,
     watchHistory: List<WatchProgress>,
     onBack: () -> Unit,
-    screenTestTag: String
+    screenTestTag: String,
+    isArabic: Boolean = true
 ) {
-    val ambientArt = remember(items) {
-        items.firstOrNull()?.let { it.backdrop.ifBlank { it.streamIcon } }
-    }
-
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(OledBlack)
             .testTag(screenTestTag)
     ) {
-        CinematicScreenBackdrop(
-            imageUrl = ambientArt,
-            ambientAlpha = 0.28f
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            // Top Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        KrasTopScreenHeader(
+            title = title,
+            subtitle = categoryLabel,
+            count = items.size,
+            leadingContent = {
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color(0x99141824))
-                        .border(1.dp, GlassBorder, CircleShape)
+                        .background(OledSurface)
+                        .border(0.8.dp, OledHairline, CircleShape)
                         .testTag("latest_20_back_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = if (isArabic) "رجوع" else "Back",
                         tint = Color.White
                     )
                 }
+            }
+        )
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = if (cardStyle == CardStyle.WIDE) 180.dp else 118.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            itemsIndexed(items, key = { _, item -> "grid_latest_${item.id}" }) { index, item ->
+                Column {
+                    Box {
+                        MediaCard(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            cardStyle = cardStyle,
+                            isFavorite = isFavorite(item.id),
+                            onToggleFavorite = { onToggleFavorite(item) },
+                            watchProgress = watchHistory.find { it.mediaId == item.id }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 8.dp, start = 8.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(LuxuryGold)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "#${index + 1}",
+                                color = KrasOnGold,
+                                fontSize = 10.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$title — $categoryLabel",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = formatAddedDateBadge(item.addedTimestamp),
+                        color = TextSecondary,
+                        fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "Latest ${items.size} added • Sorted by date added (newest first)",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = if (cardStyle == CardStyle.WIDE) 180.dp else 118.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(items, key = { _, item -> "grid_latest_${item.id}" }) { index, item ->
-                    Column {
-                        Box {
-                            MediaCard(
-                                item = item,
-                                onClick = { onItemClick(item) },
-                                cardStyle = cardStyle,
-                                isFavorite = isFavorite(item.id),
-                                onToggleFavorite = { onToggleFavorite(item) },
-                                watchProgress = watchHistory.find { it.mediaId == item.id }
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(top = 34.dp, start = 6.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(KrasRed)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "#${index + 1}",
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = formatAddedDateBadge(item.addedTimestamp),
-                            color = TextSecondary,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
         }

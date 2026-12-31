@@ -143,11 +143,11 @@ private fun DrawScope.obsidianPillarBrush(start: Offset, end: Offset): Brush =
 private fun DrawScope.metallicRedRibbonBrush(start: Offset, end: Offset): Brush =
     Brush.linearGradient(
         colorStops = arrayOf(
-            0.00f to Color(0xFFFF525D),
-            0.18f to Color(0xFFFF1E27),
-            0.46f to Color(0xFFE50914),
-            0.78f to Color(0xFF9E040B),
-            1.00f to Color(0xFF560206)
+            0.00f to Color(0xFFFFF08A),
+            0.22f to Color(0xFFFFD000),
+            0.52f to Color(0xFFE5A900),
+            0.80f to Color(0xFFB37D00),
+            1.00f to Color(0xFF6B4700)
         ),
         start = start,
         end = end
@@ -156,11 +156,11 @@ private fun DrawScope.metallicRedRibbonBrush(start: Offset, end: Offset): Brush 
 private fun DrawScope.crimsonLegBrush(start: Offset, end: Offset): Brush =
     Brush.linearGradient(
         colorStops = arrayOf(
-            0.00f to Color(0xFF180103),
-            0.22f to Color(0xFF520206),
-            0.50f to Color(0xFFD90812),
-            0.78f to Color(0xFFFF222C),
-            1.00f to Color(0xFF7D0309)
+            0.00f to Color(0xFF241800),
+            0.22f to Color(0xFF6B4700),
+            0.50f to Color(0xFFE5A900),
+            0.78f to Color(0xFFFFD000),
+            1.00f to Color(0xFF8C6200)
         ),
         start = start,
         end = end
@@ -169,10 +169,10 @@ private fun DrawScope.crimsonLegBrush(start: Offset, end: Offset): Brush =
 private fun DrawScope.specularBevelBrush(start: Offset, end: Offset): Brush =
     Brush.linearGradient(
         colors = listOf(
-            Color(0xDDFF9EA5),
-            Color(0x88FF4D58),
-            Color(0xAAFF6B74),
-            Color(0xEEFFC4C9)
+            Color(0xDDFFF3A6),
+            Color(0x88FFD000),
+            Color(0xAAFFE34D),
+            Color(0xEEFFF8CC)
         ),
         start = start,
         end = end
@@ -181,10 +181,10 @@ private fun DrawScope.specularBevelBrush(start: Offset, end: Offset): Brush =
 private fun DrawScope.glowRimStrokeBrush(start: Offset, end: Offset): Brush =
     Brush.linearGradient(
         colors = listOf(
-            Color(0xFFFFB4BA),
-            Color(0xFFFF3842),
-            Color(0xFFFF1E27),
-            Color(0xFFFF6B74)
+            Color(0xFFFFF4B0),
+            Color(0xFFFFD000),
+            Color(0xFFE5A900),
+            Color(0xFFFFE34D)
         ),
         start = start,
         end = end

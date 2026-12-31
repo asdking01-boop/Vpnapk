@@ -202,10 +202,11 @@ fun SynchronizationSettingsCard(
                     onClick = onSyncNowClick,
                     enabled = !syncState.isManualSyncRunning,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = KrasRed,
-                        disabledContainerColor = KrasRed.copy(alpha = 0.4f)
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold,
+                        disabledContainerColor = LuxuryGold.copy(alpha = 0.35f)
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -214,15 +215,15 @@ fun SynchronizationSettingsCard(
                     Icon(
                         imageVector = Icons.Default.Sync,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = KrasOnGold,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isArabic) "مزامنة الآن" else "Sync Now",
-                        color = Color.White,
+                        color = KrasOnGold,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -626,23 +627,23 @@ private fun IntervalSelectorRow(
                 val isSelected = selectedHours == hours
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) KrasRed else Color.White.copy(alpha = 0.08f))
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isSelected) LuxuryGold else OledSurfaceElevated)
                         .border(
-                            width = 1.dp,
-                            color = if (isSelected) KrasRedBright else GlassBorder,
-                            shape = RoundedCornerShape(8.dp)
+                            width = 0.8.dp,
+                            color = if (isSelected) LuxuryGold else OledHairline,
+                            shape = RoundedCornerShape(50)
                         )
                         .clickable { onSelect(hours) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(horizontal = 13.dp, vertical = 7.dp)
                         .testTag("${tagPrefix}_${hours}h"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (isArabic) "${hours}س" else "${hours}h",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        color = if (isSelected) KrasOnGold else Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
                     )
                 }
             }

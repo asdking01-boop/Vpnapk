@@ -528,16 +528,17 @@ fun MediaDetailsSheet(
                                 val isSelected = index == selectedSeasonIndex
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) KrasRed else CinemaCard)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) LuxuryGold else OledSurface)
+                                        .border(0.8.dp, if (isSelected) LuxuryGold else OledHairline, RoundedCornerShape(50))
                                         .clickable { selectedSeasonIndex = index }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = season.name,
-                                        color = Color.White,
+                                        color = if (isSelected) KrasOnGold else Color.White,
                                         fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
                                     )
                                 }
                             }
@@ -748,9 +749,13 @@ fun MediaDetailsSheet(
                         showRatingDialog = false
                         Toast.makeText(context, "Rating submitted to TMDb!", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold
+                    ),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Submit", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Submit", color = KrasOnGold, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
@@ -758,8 +763,8 @@ fun MediaDetailsSheet(
                     Text("Cancel", color = TextSecondary)
                 }
             },
-            containerColor = CinemaDark,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = OledSurfaceElevated,
+            shape = RoundedCornerShape(18.dp)
         )
     }
 }

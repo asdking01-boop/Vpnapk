@@ -106,6 +106,8 @@ import com.example.player.PlayerTrackOption
 import com.example.player.PlayerUiState
 import com.example.player.VideoQualityVariant
 import com.example.ui.components.DynamicAmbientPosterBackdrop
+import com.example.ui.components.KrasGoldSearchBar
+import com.example.ui.components.KrasTopScreenHeader
 import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.OrientationTransitionBadge
 import com.example.ui.components.ResolutionBadge
@@ -205,7 +207,8 @@ fun LiveTvScreen(
     onMinimizeToMiniPlayer: (() -> Unit)? = null,
     onEnterPip: (() -> Unit)? = null,
     onLoadMore: (() -> Unit)? = null,
-    onFilterChanged: ((categoryId: String, query: String, qualityFilter: String, sortByQuality: Boolean) -> Unit)? = null
+    onFilterChanged: ((categoryId: String, query: String, qualityFilter: String, sortByQuality: Boolean) -> Unit)? = null,
+    isArabic: Boolean = true
 ) {
     var selectedCategoryId by rememberSaveable { mutableStateOf("all") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -503,24 +506,28 @@ fun LiveTvScreen(
                 }
             }
         } else {
-            // MODERN PORTRAIT LAYOUT ( optimized for Samsung Galaxy S26 Ultra one-handed ergonomics )
-            Box(modifier = Modifier.fillMaxSize()) {
+            // PURE BLACK & LUXURY GOLD PORTRAIT LIVE TV LAYOUT
+            Box(modifier = Modifier.fillMaxSize().background(OledBlack)) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    // 1. Top Cinema Video Player Surface with subtle red ambient glow
+                    // Unified Top Screen Header
+                    KrasTopScreenHeader(
+                        title = if (isArabic) "البث المباشر" else "Live TV",
+                        count = totalCount.coerceAtLeast(filteredChannels.size)
+                    )
+
+                    // 1. Top Cinema Video Player Surface with subtle gold rim
                     val hasActiveStream = currentPlayingChannel != null
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                             .shadow(
-                                elevation = if (hasActiveStream) 20.dp else 8.dp,
-                                shape = RoundedCornerShape(22.dp),
-                                ambientColor = if (hasActiveStream) KrasRed else Color.Black,
-                                spotColor = if (hasActiveStream) KrasRedBright else Color.Black
+                                elevation = if (hasActiveStream) 18.dp else 6.dp,
+                                shape = RoundedCornerShape(20.dp),
+                                ambientColor = if (hasActiveStream) LuxuryGold.copy(alpha = 0.45f) else Color.Black,
+                                spotColor = if (hasActiveStream) LuxuryGold else Color.Black
                             )
                     ) {
                         EmbeddedLiveVideoPlayer(
@@ -573,8 +580,9 @@ fun LiveTvScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(16f / 9f)
-                                .heightIn(min = 200.dp, max = 236.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .heightIn(min = 196.dp, max = 232.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .border(0.8.dp, if (hasActiveStream) LuxuryGold.copy(alpha = 0.55f) else OledHairline, RoundedCornerShape(20.dp))
                         )
                     }
 
@@ -584,16 +592,18 @@ fun LiveTvScreen(
                             activeChannel = currentPlayingChannel,
                             pulseAlpha = pulseAlpha,
                             onOpenDrawer = { isFullscreenDrawerOpen = true },
-                            onExpandFullscreen = { enterLandscapeFullscreen() }
+                            onExpandFullscreen = { enterLandscapeFullscreen() },
+                            isArabic = isArabic
                         )
                     } else if (lastWatchedChannel != null) {
                         LastWatchedChannelBanner(
                             channel = lastWatchedChannel,
-                            onResumeClick = { handleChannelSelect(lastWatchedChannel) }
+                            onResumeClick = { handleChannelSelect(lastWatchedChannel) },
+                            isArabic = isArabic
                         )
                     }
 
-                    // 3. Floating Category Chips, Search & Stream Quality Filters
+                    // 3. Category Chips, Search & Stream Quality Filters
                     LiveTvFilterAndCategoryControls(
                         searchQuery = searchQuery,
                         onSearchQueryChange = { searchQuery = it },
@@ -619,10 +629,11 @@ fun LiveTvScreen(
                         },
                         totalCount = totalCount.coerceAtLeast(filteredChannels.size),
                         activeChannelName = currentPlayingChannel?.name,
-                        pulseAlpha = pulseAlpha
+                        pulseAlpha = pulseAlpha,
+                        isArabic = isArabic
                     )
 
-                    // 4. Vertically Scrolling Rounded Channel Cards with Subtle Red Glow on Active Channel
+                    // 4. Vertically Scrolling Dark OLED Channel Cards with Luxury Gold Active Highlight
                     PersistentLiveChannelList(
                         channels = filteredChannels,
                         activeChannelId = currentPlayingChannel?.id,
@@ -634,11 +645,12 @@ fun LiveTvScreen(
                         },
                         onChannelClick = handleChannelSelect,
                         bottomPadding = 104.dp,
+                        isArabic = isArabic,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                // Floating Channel Drawer also accessible in Portrait via edge-swipe or pill Channel List button
+                // Floating Channel Drawer
                 FloatingLiveChannelDrawer(
                     visible = isFullscreenDrawerOpen,
                     onDismiss = { isFullscreenDrawerOpen = false },
@@ -669,7 +681,8 @@ private fun PortraitActiveEpgBar(
     activeChannel: MediaItem,
     pulseAlpha: Float,
     onOpenDrawer: () -> Unit,
-    onExpandFullscreen: () -> Unit
+    onExpandFullscreen: () -> Unit,
+    isArabic: Boolean = true
 ) {
     val epgInfo = remember(activeChannel.id, activeChannel.plot, activeChannel.categoryName) {
         resolveLiveEpgInfo(activeChannel)
@@ -680,16 +693,8 @@ private fun PortraitActiveEpgBar(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xE6140A0E),
-                        Color(0xD90D1018),
-                        Color(0xE60B0D14)
-                    )
-                )
-            )
-            .border(1.dp, KrasRed.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
+            .background(OledSurface)
+            .border(0.8.dp, LuxuryGold.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 9.dp)
     ) {
         Row(
@@ -707,7 +712,7 @@ private fun PortraitActiveEpgBar(
                         .size(7.dp)
                         .clip(CircleShape)
                         .alpha(pulseAlpha)
-                        .background(KrasRedBright)
+                        .background(LuxuryGold)
                 )
                 Text(
                     text = epgInfo.currentTitle,
@@ -721,7 +726,7 @@ private fun PortraitActiveEpgBar(
                 )
                 Text(
                     text = epgInfo.timeWindowLabel,
-                    color = KrasRedBright,
+                    color = LuxuryGoldText,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold
@@ -735,13 +740,14 @@ private fun PortraitActiveEpgBar(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.07f))
+                        .background(OledSurfaceElevated)
+                        .border(0.8.dp, OledHairline, RoundedCornerShape(10.dp))
                         .clickable(onClick = onOpenDrawer)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Guide",
-                        color = TextSecondary,
+                        text = if (isArabic) "الدليل" else "Guide",
+                        color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -749,16 +755,15 @@ private fun PortraitActiveEpgBar(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(KrasRed.copy(alpha = 0.22f))
-                        .border(0.8.dp, KrasRedBright.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .background(LuxuryGold)
                         .clickable(onClick = onExpandFullscreen)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Fullscreen",
-                        color = Color.White,
+                        text = if (isArabic) "ملء الشاشة" else "Fullscreen",
+                        color = KrasOnGold,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -766,24 +771,19 @@ private fun PortraitActiveEpgBar(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Subtle EPG time-slot progress bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.5.dp)
+                .height(3.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.10f))
+                .background(OledHairline)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(epgInfo.progressFraction)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(KrasRed, KrasRedBright)
-                        )
-                    )
+                    .background(GoldGradientBrush)
             )
         }
     }
@@ -792,24 +792,18 @@ private fun PortraitActiveEpgBar(
 @Composable
 private fun LastWatchedChannelBanner(
     channel: MediaItem,
-    onResumeClick: () -> Unit
+    onResumeClick: () -> Unit,
+    isArabic: Boolean = true
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        KrasRed.copy(alpha = 0.22f),
-                        Color(0xE60E111A)
-                    )
-                )
-            )
-            .border(1.dp, KrasRedBright.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .background(OledSurface)
+            .border(0.8.dp, LuxuryGold.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
             .clickable(onClick = onResumeClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("live_resume_last_channel_banner"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -822,20 +816,20 @@ private fun LastWatchedChannelBanner(
             Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                tint = KrasRedBright,
+                tint = LuxuryGold,
                 modifier = Modifier.size(18.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Resume Last Watched Channel",
-                    color = KrasRedBright,
-                    fontSize = 10.sp,
+                    text = if (isArabic) "استئناف آخر قناة شاهدتها" else "Resume Last Watched Channel",
+                    color = LuxuryGoldText,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = channel.name,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -845,9 +839,9 @@ private fun LastWatchedChannelBanner(
         }
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(KrasRed)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(GoldGradientBrush)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -856,14 +850,14 @@ private fun LastWatchedChannelBanner(
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp)
+                    tint = KrasOnGold,
+                    modifier = Modifier.size(15.dp)
                 )
                 Text(
-                    text = "Watch",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
+                    text = if (isArabic) "شاهد" else "Watch",
+                    color = KrasOnGold,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
@@ -887,92 +881,51 @@ private fun LiveTvFilterAndCategoryControls(
     onToggleSortByQuality: () -> Unit,
     totalCount: Int,
     activeChannelName: String?,
-    pulseAlpha: Float
+    pulseAlpha: Float,
+    isArabic: Boolean = true
 ) {
-    // Sleek Rounded Glass Search Input
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 14.dp, vertical = 4.dp)
     ) {
-        OutlinedTextField(
+        KrasGoldSearchBar(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            placeholder = {
-                Text(
-                    text = "Search live channels, sports, news...",
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = KrasRedBright,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Clear Search",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = KrasRedBright.copy(alpha = 0.75f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
-                focusedContainerColor = Color(0xCC0D1018),
-                unfocusedContainerColor = Color(0x990B0E15),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            ),
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("live_search_input")
+            placeholder = if (isArabic) "ابحث في القنوات المباشرة، الرياضة، الأخبار..." else "Search live channels, sports, news...",
+            modifier = Modifier.testTag("live_search_input")
         )
     }
 
-    // Floating Category Chips (All Channels, Favorites, Recent, and IPTV Categories)
     LazyRow(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "cat_all") {
             LiquidGlassChip(
-                text = "All Channels",
+                text = if (isArabic) "جميع القنوات" else "All Channels",
                 isSelected = selectedCategoryId == "all",
                 onClick = { onSelectCategory("all") },
-                activeColor = KrasRed
+                activeColor = LuxuryGold
             )
         }
 
         item(key = "cat_favorites") {
             LiquidGlassChip(
-                text = "Favorites",
+                text = if (isArabic) "المفضلة" else "Favorites",
                 isSelected = selectedCategoryId == "favorites",
                 onClick = { onSelectCategory("favorites") },
-                activeColor = KrasRed,
+                activeColor = LuxuryGold,
                 modifier = Modifier.testTag("live_category_chip_favorites")
             )
         }
 
         item(key = "cat_recent") {
             LiquidGlassChip(
-                text = if (hasRecentChannels) "Recent" else "Recent",
+                text = if (isArabic) "الأخيرة" else "Recent",
                 isSelected = selectedCategoryId == "recent",
                 onClick = { onSelectCategory("recent") },
-                activeColor = KrasRed,
+                activeColor = LuxuryGold,
                 modifier = Modifier.testTag("live_category_chip_recent")
             )
         }
@@ -982,13 +935,12 @@ private fun LiveTvFilterAndCategoryControls(
                 text = cat.categoryName,
                 isSelected = selectedCategoryId == cat.categoryId,
                 onClick = { onSelectCategory(cat.categoryId) },
-                activeColor = KrasRed,
+                activeColor = LuxuryGold,
                 modifier = Modifier.testTag("live_category_chip_${cat.categoryId}")
             )
         }
     }
 
-    // Compact Quality Filter & Sort by Quality Chip Row
     LazyRow(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -997,34 +949,30 @@ private fun LiveTvFilterAndCategoryControls(
     ) {
         items(qualityFilterOptions, key = { "q_$it" }) { qOpt ->
             val isSelected = selectedQualityFilter == qOpt
-            val activeColor = when (qOpt) {
-                "4K" -> Badge4K
-                "FHD" -> BadgeFHD
-                "HD" -> BadgeHD
-                "SD" -> BadgeSD
-                else -> KrasRed
-            }
             LiquidGlassChip(
-                text = if (qOpt == "All") "All Quality" else qOpt,
+                text = if (qOpt == "All") (if (isArabic) "كل الجودات" else "All Quality") else qOpt,
                 isSelected = isSelected,
                 onClick = { onSelectQualityFilter(qOpt) },
-                activeColor = activeColor,
+                activeColor = LuxuryGold,
                 modifier = Modifier.testTag("live_quality_chip_$qOpt")
             )
         }
 
         item(key = "sort_by_quality") {
             LiquidGlassChip(
-                text = if (sortByQuality) "Sort by quality ↓" else "Sort by quality",
+                text = if (sortByQuality) {
+                    if (isArabic) "ترتيب حسب الجودة ↓" else "Sort by quality ↓"
+                } else {
+                    if (isArabic) "ترتيب حسب الجودة" else "Sort by quality"
+                },
                 isSelected = sortByQuality,
                 onClick = onToggleSortByQuality,
-                activeColor = KrasRed,
+                activeColor = LuxuryGold,
                 modifier = Modifier.testTag("live_sort_by_quality_chip")
             )
         }
     }
 
-    // Channel Count + Active Channel Status Line
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1041,10 +989,10 @@ private fun LiveTvFilterAndCategoryControls(
                     .size(7.dp)
                     .clip(CircleShape)
                     .alpha(pulseAlpha)
-                    .background(KrasRedBright)
+                    .background(LuxuryGold)
             )
             Text(
-                text = "$totalCount Live Channels",
+                text = if (isArabic) "$totalCount قناة مباشرة" else "$totalCount Live Channels",
                 color = TextSecondary,
                 fontSize = 11.5.sp,
                 fontFamily = OutfitFontFamily,
@@ -1054,8 +1002,8 @@ private fun LiveTvFilterAndCategoryControls(
 
         if (!activeChannelName.isNullOrBlank()) {
             Text(
-                text = "Playing: $activeChannelName",
-                color = KrasRedBright,
+                text = if (isArabic) "قيد التشغيل: $activeChannelName" else "Playing: $activeChannelName",
+                color = LuxuryGold,
                 fontSize = 11.sp,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -1078,7 +1026,8 @@ private fun PersistentLiveChannelList(
     onToggleFavorite: (MediaItem) -> Unit,
     onChannelClick: (MediaItem) -> Unit,
     bottomPadding: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isArabic: Boolean = true
 ) {
     LazyColumn(
         state = listState,
@@ -1098,50 +1047,31 @@ private fun PersistentLiveChannelList(
                 resolveLiveEpgInfo(ch)
             }
 
-            val cardShape = RoundedCornerShape(20.dp)
+            val cardShape = RoundedCornerShape(18.dp)
             val rowModifier = if (isPlayingThisChannel) {
                 Modifier
                     .fillMaxWidth()
-                    .height(88.dp)
-                    .shadow(
-                        elevation = 14.dp,
-                        shape = cardShape,
-                        ambientColor = KrasRed,
-                        spotColor = KrasRedBright
-                    )
+                    .height(86.dp)
                     .clip(cardShape)
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(
-                                KrasRed.copy(alpha = 0.30f),
-                                Color(0xEB19090D),
-                                Color(0xEB0E111A)
-                            )
+                            colors = listOf(LuxuryGoldBadgeBg, OledSurface)
                         )
                     )
                     .border(
-                        width = 1.6.dp,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(KrasRedBright, KrasRed.copy(alpha = 0.55f))
-                        ),
+                        width = 1.4.dp,
+                        color = LuxuryGold,
                         shape = cardShape
                     )
             } else {
                 Modifier
                     .fillMaxWidth()
-                    .height(84.dp)
+                    .height(82.dp)
                     .clip(cardShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xCC111520),
-                                Color(0xB80B0D14)
-                            )
-                        )
-                    )
+                    .background(OledSurface)
                     .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.09f),
+                        width = 0.8.dp,
+                        color = OledHairline,
                         shape = cardShape
                     )
             }
@@ -1153,16 +1083,15 @@ private fun PersistentLiveChannelList(
                     .testTag("channel_item_${ch.streamId}"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Rounded Logo Card with subtle play indicator
                 Box(
                     modifier = Modifier
-                        .width(76.dp)
+                        .width(74.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF07090E))
+                        .background(OledBlack)
                         .border(
                             width = if (isPlayingThisChannel) 1.2.dp else 0.8.dp,
-                            color = if (isPlayingThisChannel) KrasRedBright else Color.White.copy(alpha = 0.12f),
+                            color = if (isPlayingThisChannel) LuxuryGold else OledHairline,
                             shape = RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -1178,28 +1107,27 @@ private fun PersistentLiveChannelList(
                     } else {
                         Text(
                             text = ch.name.take(2).uppercase(),
-                            color = if (isPlayingThisChannel) KrasRedBright else TextSecondary,
+                            color = if (isPlayingThisChannel) LuxuryGold else TextSecondary,
                             fontSize = 16.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
 
-                    // Minimal floating play/live badge on logo corner
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp)
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(if (isPlayingThisChannel) KrasRed else Color.Black.copy(alpha = 0.68f))
-                            .border(0.7.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                            .background(if (isPlayingThisChannel) LuxuryGold else Color.Black.copy(alpha = 0.72f))
+                            .border(0.7.dp, if (isPlayingThisChannel) LuxuryGold else OledHairline, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Play Live",
-                            tint = Color.White,
+                            tint = if (isPlayingThisChannel) KrasOnGold else LuxuryGold,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -1207,7 +1135,6 @@ private fun PersistentLiveChannelList(
 
                 Spacer(modifier = Modifier.width(13.dp))
 
-                // Channel Name, Active Red Badge, EPG Program Info & Quality Badge
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center
@@ -1220,23 +1147,23 @@ private fun PersistentLiveChannelList(
                         if (isPlayingThisChannel) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(KrasRedBright)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(LuxuryGold)
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                     .testTag("active_channel_badge_${ch.streamId}")
                             ) {
                                 Text(
-                                    text = "LIVE",
-                                    color = Color.White,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.6.sp
+                                    text = if (isArabic) "مباشر" else "LIVE",
+                                    color = KrasOnGold,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.5.sp
                                 )
                             }
                         }
                         Text(
                             text = ch.name,
-                            color = if (isPlayingThisChannel) Color.White else Color.White.copy(alpha = 0.95f),
+                            color = Color.White,
                             fontSize = 14.5.sp,
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -1259,25 +1186,19 @@ private fun PersistentLiveChannelList(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = if (isPlayingThisChannel) {
-                                "CH ${ch.streamId} • Watching Now"
-                            } else {
-                                "CH ${ch.streamId} • ${epgInfo.timeWindowLabel}"
-                            },
-                            color = if (isPlayingThisChannel) KrasRedBright else TextMuted,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (isPlayingThisChannel) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
+                    Text(
+                        text = if (isPlayingThisChannel) {
+                            if (isArabic) "قناة ${ch.streamId} • قيد المشاهدة الآن" else "CH ${ch.streamId} • Watching Now"
+                        } else {
+                            "CH ${ch.streamId} • ${epgInfo.timeWindowLabel}"
+                        },
+                        color = if (isPlayingThisChannel) LuxuryGoldText else TextMuted,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = if (isPlayingThisChannel) FontWeight.Bold else FontWeight.Medium
+                    )
                 }
 
-                // 48dp Accessible Favorite Button
                 IconButton(
                     onClick = { onToggleFavorite(ch) },
                     modifier = Modifier.size(48.dp)
@@ -1285,7 +1206,7 @@ private fun PersistentLiveChannelList(
                     Icon(
                         imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (fav) "Remove Favorite" else "Add Favorite",
-                        tint = if (fav) KrasRedBright else TextSecondary,
+                        tint = if (fav) LuxuryGold else TextMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1750,7 +1671,7 @@ private fun EmbeddedLiveVideoPlayer(
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(Color(0xFF21070C), Color(0xFF06080E), Color.Black)
+                            colors = listOf(LuxuryGoldBadgeBg, Color(0xFF0A0A0D), OledBlack)
                         )
                     )
                     .padding(20.dp),
@@ -1767,18 +1688,14 @@ private fun EmbeddedLiveVideoPlayer(
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
-                                .shadow(12.dp, RoundedCornerShape(8.dp), spotColor = KrasRedBright)
+                                .shadow(12.dp, RoundedCornerShape(8.dp), spotColor = LuxuryGold)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(KrasRedBright, KrasRedDark)
-                                    )
-                                ),
+                                .background(GoldGradientBrush),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "K",
-                                color = Color.White,
+                                color = KrasOnGold,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 15.sp
                             )
@@ -1802,25 +1719,29 @@ private fun EmbeddedLiveVideoPlayer(
                     Spacer(modifier = Modifier.height(14.dp))
                     Button(
                         onClick = onStartFirstChannel,
-                        colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuxuryGold,
+                            contentColor = KrasOnGold
+                        ),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 9.dp),
                         modifier = Modifier
-                            .shadow(14.dp, RoundedCornerShape(24.dp), spotColor = KrasRedBright)
+                            .shadow(14.dp, RoundedCornerShape(50), spotColor = LuxuryGold)
                             .testTag("live_play_first_channel_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
+                            tint = KrasOnGold,
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Start Live Broadcast",
-                            color = Color.White,
+                            color = KrasOnGold,
                             fontSize = 12.5.sp,
                             fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
@@ -1986,19 +1907,22 @@ private fun EmbeddedLiveVideoPlayer(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onRetryPlayback()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LuxuryGold,
+                                    contentColor = KrasOnGold
+                                ),
+                                shape = RoundedCornerShape(50),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 modifier = Modifier.testTag("live_player_retry_button")
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = KrasOnGold, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Retry Stream", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Retry Stream", color = KrasOnGold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             OutlinedButton(
                                 onClick = onNextChannel,
-                                shape = RoundedCornerShape(18.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                                shape = RoundedCornerShape(50),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, OledHairline),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Default.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
@@ -2037,7 +1961,7 @@ private fun EmbeddedLiveVideoPlayer(
                             )
                         )
                 ) {
-                    // TOP FLOATING GLASS BAR: Live Pulse + Channel Info + EPG + Quick Utility Icons
+                    // TOP FLOATING BAR: Live Pulse + Channel Info + EPG + Quick Utility Icons
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2053,8 +1977,8 @@ private fun EmbeddedLiveVideoPlayer(
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xBF0B0E17))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                                .background(OledSurface.copy(alpha = 0.88f))
+                                .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
                                 .padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2062,7 +1986,7 @@ private fun EmbeddedLiveVideoPlayer(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(KrasRed)
+                                    .background(LuxuryGold)
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Row(
@@ -2074,11 +1998,11 @@ private fun EmbeddedLiveVideoPlayer(
                                             .size(5.5.dp)
                                             .clip(CircleShape)
                                             .alpha(pulseAlpha)
-                                            .background(Color.White)
+                                            .background(KrasOnGold)
                                     )
                                     Text(
                                         text = "LIVE",
-                                        color = Color.White,
+                                        color = KrasOnGold,
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.5.sp
@@ -2799,23 +2723,13 @@ fun LiveMiniPlayerOverlay(
                 elevation = 22.dp,
                 shape = RoundedCornerShape(22.dp),
                 ambientColor = Color.Black,
-                spotColor = KrasRedBright
+                spotColor = LuxuryGold
             )
             .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xF212090D),
-                        Color(0xF50B0E17),
-                        Color(0xF20D101B)
-                    )
-                )
-            )
+            .background(OledSurface)
             .border(
-                width = 1.2.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(KrasRedBright.copy(alpha = 0.65f), Color.White.copy(alpha = 0.16f))
-                ),
+                width = 1.1.dp,
+                color = LuxuryGold.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(22.dp)
             )
             .clickable {
@@ -2832,8 +2746,8 @@ fun LiveMiniPlayerOverlay(
                 .width(98.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black)
-                .border(1.dp, KrasRedBright.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                .background(OledBlack)
+                .border(1.dp, LuxuryGold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
         ) {
             AndroidView(
                 factory = { ctx ->
@@ -2861,14 +2775,14 @@ fun LiveMiniPlayerOverlay(
                     .align(Alignment.TopStart)
                     .padding(4.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(KrasRed)
+                    .background(LuxuryGold)
                     .padding(horizontal = 4.dp, vertical = 1.dp)
             ) {
                 Text(
                     text = "LIVE",
-                    color = Color.White,
+                    color = KrasOnGold,
                     fontSize = 7.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Black
                 )
             }
         }

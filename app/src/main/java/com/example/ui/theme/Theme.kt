@@ -4,59 +4,60 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-
 import com.example.data.model.KrasPremiumTheme
 import com.example.ui.premium.KrasPremiumPalettes
 
 private val KrasDarkColorScheme = darkColorScheme(
     primary = LuxuryGold,
-    onPrimary = Color.Black,
+    onPrimary = KrasOnGold,
     primaryContainer = LuxuryGoldBadgeBg,
     onPrimaryContainer = LuxuryGold,
-    secondary = LuxuryGoldLight,
-    onSecondary = Color.Black,
-    tertiary = LuxuryGoldDeep,
-    onTertiary = Color.Black,
+    secondary = LuxuryGoldDeep,
+    onSecondary = KrasOnGold,
+    secondaryContainer = OledSurfaceElevated,
+    onSecondaryContainer = LuxuryGoldText,
+    tertiary = LuxuryGoldLight,
+    onTertiary = KrasOnGold,
     background = OledBlack,
     onBackground = TextPrimary,
-    surface = CinemaDark,
+    surface = OledSurface,
     onSurface = TextPrimary,
-    surfaceVariant = OledSurface,
+    surfaceVariant = OledSurfaceElevated,
     onSurfaceVariant = TextSecondary,
-    outline = OledHairline
+    outline = OledHairline,
+    outlineVariant = GlassBorder,
+    error = KrasErrorRed,
+    onError = Color.White
 )
 
 @Composable
 fun KrasTvTheme(
     accentColor: Color = LuxuryGold,
     isPremiumStyle: Boolean = false,
-    premiumTheme: KrasPremiumTheme = KrasPremiumTheme.MIDNIGHT_BLACK,
+    premiumTheme: KrasPremiumTheme = KrasPremiumTheme.ROYAL_GOLD,
     content: @Composable () -> Unit
 ) {
     val dynamicScheme = if (!isPremiumStyle) {
+        val primaryCol = if (accentColor == LuxuryGold || accentColor == AccentGold) LuxuryGold else accentColor
+        val onPrimaryCol = if (primaryCol == AccentPurple) Color.White else KrasOnGold
         KrasDarkColorScheme.copy(
-            primary = accentColor,
-            onPrimary = if (accentColor == LuxuryGold || accentColor == AccentGold || accentColor == AccentCyan || accentColor == AccentEmerald) Color.Black else Color.White,
-            secondary = if (accentColor == LuxuryGold) LuxuryGoldLight else accentColor
+            primary = primaryCol,
+            onPrimary = onPrimaryCol,
+            secondary = if (primaryCol == LuxuryGold) LuxuryGoldDeep else primaryCol
         )
     } else {
         val palette = KrasPremiumPalettes.forTheme(premiumTheme)
-        darkColorScheme(
+        KrasDarkColorScheme.copy(
             primary = palette.primary,
             onPrimary = palette.onPrimary,
-            primaryContainer = palette.primaryDark,
-            onPrimaryContainer = Color.White,
+            primaryContainer = LuxuryGoldBadgeBg,
+            onPrimaryContainer = palette.primaryBright,
             secondary = palette.primaryBright,
             onSecondary = palette.onPrimary,
-            tertiary = RatingYellow,
-            onTertiary = Color.Black,
-            background = palette.background,
-            onBackground = TextPrimary,
-            surface = palette.surface,
-            onSurface = TextPrimary,
-            surfaceVariant = palette.surfaceElevated,
-            onSurfaceVariant = TextSecondary,
-            outline = palette.glassBorder
+            background = OledBlack,
+            surface = OledSurface,
+            surfaceVariant = OledSurfaceElevated,
+            outline = OledHairline
         )
     }
 

@@ -798,7 +798,10 @@ fun PlayerScreen(
                             playerWrapper.retry()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold
+                    ),
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
                     modifier = Modifier.testTag("player_retry_button")
@@ -806,16 +809,16 @@ fun PlayerScreen(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = KrasOnGold,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Retry",
-                        color = Color.White,
+                        text = if (isArabic) "إعادة المحاولة" else "Retry",
+                        color = KrasOnGold,
                         fontSize = 13.sp,
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -1292,16 +1295,15 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .padding(top = 10.dp)
                                         .clip(RoundedCornerShape(50))
-                                        .background(KrasRed.copy(alpha = 0.85f))
-                                        .border(0.8.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(50))
-                                        .padding(horizontal = 12.dp, vertical = 3.dp)
+                                        .background(LuxuryGold)
+                                        .padding(horizontal = 14.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = seekFeedbackText!!,
-                                        color = Color.White,
-                                        fontSize = 11.sp,
+                                        color = KrasOnGold,
+                                        fontSize = 11.5.sp,
                                         fontFamily = OutfitFontFamily,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                             }
@@ -1929,9 +1931,12 @@ fun PlayerScreen(
 
                     Button(
                         onClick = { onPlayEpisode(targetEp) },
-                        colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuxuryGold,
+                            contentColor = KrasOnGold
+                        ),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("player_next_episode_play_button")
@@ -1939,16 +1944,16 @@ fun PlayerScreen(
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = KrasOnGold,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "تشغيل الآن" else "Play Next Episode",
-                            color = Color.White,
-                            fontSize = 12.sp,
+                            color = KrasOnGold,
+                            fontSize = 12.5.sp,
                             fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
@@ -2371,13 +2376,16 @@ fun PlayerScreen(
             confirmButton = {
                 Button(
                     onClick = { showAudioSubtitleDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold
+                    ),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Done", color = Color.White, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold)
+                    Text(if (isArabic) "تم" else "Done", color = KrasOnGold, fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold)
                 }
             },
-            containerColor = CinemaDark,
+            containerColor = OledSurfaceElevated,
             shape = RoundedCornerShape(22.dp)
         )
     }

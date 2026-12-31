@@ -636,9 +636,9 @@ internal fun DrawScope.drawApproved3DK(
         path = leftPillarRimPath,
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0x99FF525D),
-                Color(0xBBFF1E27),
-                Color(0x99E50914)
+                Color(0x99FFE34D),
+                Color(0xBBFFD000),
+                Color(0x99E5A900)
             ),
             startY = h * 0.12f,
             endY = h * 0.86f
@@ -649,15 +649,15 @@ internal fun DrawScope.drawApproved3DK(
             join = StrokeJoin.Round
         )
     )
-    // Crisp hot ruby core stroke along left & top rim
+    // Crisp hot gold core stroke along left & top rim
     drawPath(
         path = leftPillarRimPath,
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFFFF949B),
-                Color(0xFFFF3842),
-                Color(0xFFFF1E27),
-                Color(0xFFFF525D)
+                Color(0xFFFFF4B0),
+                Color(0xFFFFE34D),
+                Color(0xFFFFD000),
+                Color(0xFFE5A900)
             ),
             startY = h * 0.12f,
             endY = h * 0.86f
@@ -686,23 +686,23 @@ internal fun DrawScope.drawApproved3DK(
         close()
     }
 
-    // Sculpted 3D crimson bevel gradient on lower-right leg
+    // Sculpted 3D gold bevel gradient on lower-right leg
     drawPath(
         path = lowerRightLegPath,
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFF140103),
-                Color(0xFF520206),
-                Color(0xFFE50914),
-                Color(0xFFFF222C),
-                Color(0xFF7D0309)
+                Color(0xFF1F1602),
+                Color(0xFF6B4C04),
+                Color(0xFFE5A900),
+                Color(0xFFFFD000),
+                Color(0xFF8A6100)
             ),
             start = pt(46f, 44f),
             end = pt(82f, 88f)
         )
     )
 
-    // Center-right glowing crimson core highlight on the lower-right leg
+    // Center-right glowing gold core highlight on the lower-right leg
     val legHighlightPath = Path().apply {
         moveTo(w * 0.535f, h * 0.47f)
         lineTo(w * 0.565f, h * 0.385f)
@@ -715,9 +715,9 @@ internal fun DrawScope.drawApproved3DK(
         brush = Brush.linearGradient(
             colors = listOf(
                 Color.Transparent,
-                Color(0x99FF2A34),
-                Color(0xCCFF1E27),
-                Color(0x44B20710)
+                Color(0x99FFE34D),
+                Color(0xCCFFD000),
+                Color(0x44B38200)
             ),
             start = pt(53f, 45f),
             end = pt(80f, 84f)
@@ -798,17 +798,17 @@ internal fun DrawScope.drawApproved3DK(
         close()
     }
 
-    // Main sculpted 3D crimson ribbon body gradient
+    // Main sculpted 3D luxury gold ribbon body gradient
     drawPath(
         path = foregroundRibbonPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFFFF3842), // Bright ruby curl at bottom-left tip
-                0.14f to Color(0xFF8C0309), // Deep curved fold shadow near bottom-left
-                0.36f to Color(0xFFC8060F), // Rich crimson lower-mid ribbon
-                0.62f to Color(0xFFE50914), // Signature KRAS red center
-                0.84f to Color(0xFFFF1E27), // Luminous scarlet upper arm
-                1.00f to Color(0xFFFF5C66)  // Specular ruby top-right tip
+                0.00f to Color(0xFFFFE34D),
+                0.14f to Color(0xFF996B00),
+                0.36f to Color(0xFFD99E00),
+                0.62f to Color(0xFFFFD000),
+                0.84f to Color(0xFFFFE34D),
+                1.00f to Color(0xFFFFF4B0)
             ),
             start = pt(18f, 88f),
             end = pt(85.5f, 12f)
@@ -848,10 +848,10 @@ internal fun DrawScope.drawApproved3DK(
         path = ribbonBevelHighlightPath,
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xDDFF7A82),
-                Color(0x66FF2A34),
-                Color(0xAAFF4D58),
-                Color(0xEEFF949B)
+                Color(0xDDFFF3A6),
+                Color(0x66FFD000),
+                Color(0xAAFFE34D),
+                Color(0xEEFFF8CC)
             ),
             start = pt(18.4f, 87.5f),
             end = pt(84.8f, 12.3f)

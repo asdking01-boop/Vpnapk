@@ -75,10 +75,14 @@ fun AppUpdateDialogs(
             confirmButton = {
                 Button(
                     onClick = onOpenInstallPermissionSettings,
-                    colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = KrasOnGold
+                    ),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.testTag("update_open_install_settings_button")
                 ) {
-                    Text("Open Settings", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Open Settings", color = KrasOnGold, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
@@ -89,8 +93,8 @@ fun AppUpdateDialogs(
                     Text("Later", color = TextSecondary)
                 }
             },
-            containerColor = CinemaDark,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = OledSurfaceElevated,
+            shape = RoundedCornerShape(18.dp)
         )
         return
     }
@@ -110,7 +114,7 @@ fun AppUpdateDialogs(
                     Icon(
                         imageVector = if (isSignatureMismatch) Icons.Default.Security else Icons.Default.SystemUpdate,
                         contentDescription = if (isSignatureMismatch) "Signature Mismatch" else "Update Available",
-                        tint = KrasRedBright,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -124,7 +128,7 @@ fun AppUpdateDialogs(
                         Text(
                             text = "Version ${release.tagName}" +
                                     if (release.assetSize > 0L) " • ${formatBytes(release.assetSize)}" else "",
-                            color = KrasRedBright,
+                            color = LuxuryGoldText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -138,7 +142,7 @@ fun AppUpdateDialogs(
                 ) {
                     Text(
                         text = "Release Notes:",
-                        color = TextSecondary,
+                        color = LuxuryGoldText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -147,9 +151,9 @@ fun AppUpdateDialogs(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 60.dp, max = 140.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF101014))
-                            .border(1.dp, GlassBorder, RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(OledBlack)
+                            .border(0.8.dp, OledHairline, RoundedCornerShape(12.dp))
                             .padding(10.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
@@ -177,7 +181,7 @@ fun AppUpdateDialogs(
                                 )
                                 Text(
                                     text = "${updateState.downloadProgress}%",
-                                    color = KrasRedBright,
+                                    color = LuxuryGold,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.testTag("update_download_percentage")
@@ -185,8 +189,8 @@ fun AppUpdateDialogs(
                             }
                             LinearProgressIndicator(
                                 progress = { (updateState.downloadProgress / 100f).coerceIn(0f, 1f) },
-                                color = KrasRed,
-                                trackColor = Color.White.copy(alpha = 0.15f),
+                                color = LuxuryGold,
+                                trackColor = OledHairline,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
@@ -209,9 +213,9 @@ fun AppUpdateDialogs(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 200.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF2A0C0E))
-                                .border(1.dp, KrasRed.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF241111))
+                                .border(0.8.dp, KrasErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                                 .padding(10.dp)
                                 .verticalScroll(rememberScrollState())
                                 .testTag(
@@ -225,7 +229,7 @@ fun AppUpdateDialogs(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = "Error",
-                                tint = KrasRedBright,
+                                tint = LuxuryGold,
                                 modifier = Modifier
                                     .padding(top = 2.dp)
                                     .size(18.dp)
@@ -249,19 +253,27 @@ fun AppUpdateDialogs(
                     updateState.errorMessage != null -> {
                         Button(
                             onClick = onRetryDownload,
-                            colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LuxuryGold,
+                                contentColor = KrasOnGold
+                            ),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier.testTag("update_retry_button")
                         ) {
-                            Text("Retry", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Retry", color = KrasOnGold, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     else -> {
                         Button(
                             onClick = onStartUpdate,
-                            colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LuxuryGold,
+                                contentColor = KrasOnGold
+                            ),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier.testTag("update_now_button")
                         ) {
-                            Text("Update now", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Update now", color = KrasOnGold, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }

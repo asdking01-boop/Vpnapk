@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LuxuryGold
@@ -39,12 +42,22 @@ import com.example.ui.theme.LuxuryGoldMuted
 import com.example.ui.theme.OledBlack
 import com.example.ui.theme.OledHairline
 import com.example.ui.theme.OutfitFontFamily
-import com.example.ui.theme.TextMuted
 
 enum class NavScreen {
     HOME, MOVIES, SERIES, REELS, LIVE_TV, SETTINGS
 }
 
+/**
+ * Mandatory 5-item Pure Black & Luxury Gold Bottom Navigation Bar for KRAS TV:
+ * 1. Home – الرئيسية (House)
+ * 2. Live TV – البث المباشر (Television)
+ * 3. Movies – أفلام (Clapperboard)
+ * 4. Series – مسلسلات (Play / Film)
+ * 5. More – المزيد (Three horizontal dots)
+ *
+ * Equally spaced, full RTL/LTR support, smooth spring selection animation,
+ * and safe Android navigation bar insets.
+ */
 @Composable
 fun BottomNavBar(
     currentScreen: NavScreen,
@@ -57,6 +70,7 @@ fun BottomNavBar(
             .fillMaxWidth()
             .background(OledBlack)
             .windowInsetsPadding(WindowInsets.navigationBars)
+            .testTag("bottom_nav_bar")
     ) {
         HorizontalDivider(
             thickness = 0.8.dp,
@@ -66,16 +80,17 @@ fun BottomNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+                .height(64.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 1. الرئيسية / Home
+            // 1. Home – الرئيسية
             GoldOledNavItem(
                 label = if (isArabic) "الرئيسية" else "Home",
                 tagKey = "home",
                 isSelected = currentScreen == NavScreen.HOME,
                 onClick = { onScreenSelected(NavScreen.HOME) },
+                modifier = Modifier.weight(1f),
                 icon = { _, color ->
                     Icon(
                         imageVector = Icons.Default.Home,
@@ -86,34 +101,37 @@ fun BottomNavBar(
                 }
             )
 
-            // 2. البث المباشر / Live TV
+            // 2. Live TV – البث المباشر
             GoldOledNavItem(
                 label = if (isArabic) "البث المباشر" else "Live TV",
                 tagKey = "live_tv",
                 isSelected = currentScreen == NavScreen.LIVE_TV,
                 onClick = { onScreenSelected(NavScreen.LIVE_TV) },
+                modifier = Modifier.weight(1f),
                 icon = { isSel, color ->
                     LiveTvCustomIcon(color = color, isSelected = isSel)
                 }
             )
 
-            // 3. أفلام / Movies
+            // 3. Movies – أفلام
             GoldOledNavItem(
                 label = if (isArabic) "أفلام" else "Movies",
                 tagKey = "movies",
                 isSelected = currentScreen == NavScreen.MOVIES,
                 onClick = { onScreenSelected(NavScreen.MOVIES) },
+                modifier = Modifier.weight(1f),
                 icon = { isSel, color ->
                     MovieCustomIcon(color = color, isSelected = isSel)
                 }
             )
 
-            // 4. مسلسلات / Series
+            // 4. Series – مسلسلات
             GoldOledNavItem(
                 label = if (isArabic) "مسلسلات" else "Series",
                 tagKey = "series",
                 isSelected = currentScreen == NavScreen.SERIES,
                 onClick = { onScreenSelected(NavScreen.SERIES) },
+                modifier = Modifier.weight(1f),
                 icon = { _, color ->
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
@@ -124,12 +142,13 @@ fun BottomNavBar(
                 }
             )
 
-            // 5. المزيد / More (Settings)
+            // 5. More – المزيد
             GoldOledNavItem(
                 label = if (isArabic) "المزيد" else "More",
                 tagKey = "settings",
                 isSelected = currentScreen == NavScreen.SETTINGS,
                 onClick = { onScreenSelected(NavScreen.SETTINGS) },
+                modifier = Modifier.weight(1f),
                 icon = { _, color ->
                     Icon(
                         imageVector = Icons.Default.MoreHoriz,
@@ -149,20 +168,21 @@ private fun GoldOledNavItem(
     tagKey: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     icon: @Composable (isSelected: Boolean, color: Color) -> Unit
 ) {
     val iconColor by animateColorAsState(
         targetValue = if (isSelected) LuxuryGold else LuxuryGoldMuted,
-        animationSpec = tween(180),
+        animationSpec = tween(200),
         label = "nav_icon_color_$tagKey"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isSelected) LuxuryGold else TextMuted,
-        animationSpec = tween(180),
+        targetValue = if (isSelected) LuxuryGold else LuxuryGoldMuted.copy(alpha = 0.85f),
+        animationSpec = tween(200),
         label = "nav_label_color_$tagKey"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.06f else 1.0f,
+        targetValue = if (isSelected) 1.07f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -171,7 +191,8 @@ private fun GoldOledNavItem(
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .fillMaxHeight()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -181,7 +202,7 @@ private fun GoldOledNavItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(vertical = 5.dp, horizontal = 2.dp)
             .testTag("nav_$tagKey"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -192,14 +213,23 @@ private fun GoldOledNavItem(
         ) {
             icon(isSelected, iconColor)
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             fontSize = 11.sp,
             fontFamily = OutfitFontFamily,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
             color = labelColor,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(if (isSelected) 18.dp else 0.dp)
+                .height(2.5.dp)
+                .clip(CircleShape)
+                .background(if (isSelected) LuxuryGold else Color.Transparent)
         )
     }
 }
@@ -244,7 +274,7 @@ fun MovieCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modi
     }
 }
 
-// Custom Series Icon (preserved for compatibility)
+// Custom Series Play Icon
 @Composable
 fun SeriesCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(22.dp)) {
@@ -260,7 +290,7 @@ fun SeriesCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Mod
     }
 }
 
-// Custom Sleek Flat-Screen TV Monitor Icon for Live TV (matching reference screenshot)
+// Custom Sleek Flat-Screen TV Monitor Icon for Live TV
 @Composable
 fun LiveTvCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(23.dp)) {

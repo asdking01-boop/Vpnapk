@@ -1,20 +1,23 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,10 +31,12 @@ import com.example.data.model.CardStyle
 import com.example.data.model.LiveChannelOrder
 import com.example.data.model.MediaItem
 import com.example.data.model.MediaType
+import com.example.ui.components.KrasCountBadge
+import com.example.ui.components.KrasGoldChip
+import com.example.ui.components.KrasGoldSearchBar
+import com.example.ui.components.KrasTopScreenHeader
 import com.example.ui.components.MediaCard
 import com.example.ui.theme.*
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun SearchScreen(
@@ -42,7 +47,8 @@ fun SearchScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     liveChannelOrder: LiveChannelOrder = LiveChannelOrder.SMART,
-    onSearchQueryChanged: ((String) -> Unit)? = null
+    onSearchQueryChanged: ((String) -> Unit)? = null,
+    isArabic: Boolean = true
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableStateOf("All") }
@@ -56,10 +62,10 @@ fun SearchScreen(
     val searchResults = remember(allMedia, query, selectedTab, liveChannelOrder, onSearchQueryChanged) {
         val baseFiltered = allMedia.filter { item ->
             val matchQuery = onSearchQueryChanged != null || query.isBlank() ||
-                    item.name.contains(query, ignoreCase = true) ||
-                    item.genre.contains(query, ignoreCase = true) ||
-                    item.plot.contains(query, ignoreCase = true) ||
-                    item.categoryName.contains(query, ignoreCase = true)
+                item.name.contains(query, ignoreCase = true) ||
+                item.genre.contains(query, ignoreCase = true) ||
+                item.plot.contains(query, ignoreCase = true) ||
+                item.categoryName.contains(query, ignoreCase = true)
 
             val matchTab = when (selectedTab) {
                 "Movies" -> item.type == MediaType.MOVIE
@@ -72,7 +78,6 @@ fun SearchScreen(
         }
 
         if (onSearchQueryChanged != null) {
-            // Room search query already ordered Live TV items according to liveChannelOrder
             baseFiltered
         } else {
             val nonLive = baseFiltered.filter { it.type != MediaType.LIVE }
@@ -91,86 +96,85 @@ fun SearchScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CinemaBlack)
-            .statusBarsPadding()
+            .background(OledBlack)
+            .navigationBarsPadding()
             .testTag("search_screen")
     ) {
-        // Search Input Bar with Back Arrow
-        Row(
+        KrasTopScreenHeader(
+            title = if (isArabic) "البحث" else "Search",
+            count = searchResults.size,
+            leadingContent = {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(OledSurface)
+                        .border(0.8.dp, OledHairline, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = if (isArabic) "رجوع" else "Back",
+                        tint = Color.White
+                    )
+                }
+            }
+        )
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White
-                )
-            }
-
-            OutlinedTextField(
+            KrasGoldSearchBar(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search by title, genre, actor...", color = TextSecondary, fontSize = 13.sp) },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = "Search", tint = KrasRed)
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary)
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = KrasRed,
-                    unfocusedBorderColor = GlassBorder,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                ),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .testTag("search_query_input")
+                placeholder = if (isArabic) "ابحث بالاسم، التصنيف، الممثل أو القناة..." else "Search by title, genre, actor...",
+                modifier = Modifier.testTag("search_query_input")
             )
         }
 
-        // Filter Tabs (All, Movies, Series, Live TV)
+        // Filter Tabs
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(tabs) { tab ->
                 val isSel = selectedTab == tab
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isSel) MaterialTheme.colorScheme.primary else CinemaCard)
-                        .clickable { selectedTab = tab }
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = tab,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
+                val label = if (isArabic) {
+                    when (tab) {
+                        "All" -> "الكل"
+                        "Movies" -> "أفلام"
+                        "Series" -> "مسلسلات"
+                        "Live TV" -> "البث المباشر"
+                        else -> tab
+                    }
+                } else tab
+                KrasGoldChip(
+                    label = label,
+                    selected = isSel,
+                    onClick = { selectedTab = tab }
+                )
             }
         }
 
-        Text(
-            text = "${searchResults.size} results found",
-            color = TextSecondary,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (isArabic) "نتائج البحث" else "Search Results",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.Bold
+            )
+            KrasCountBadge(count = searchResults.size)
+        }
 
-        // Results Grid
         if (searchResults.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -178,22 +182,31 @@ fun SearchScreen(
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(OledSurface)
+                        .border(0.8.dp, OledHairline, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 28.dp, vertical = 26.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(56.dp)
+                        tint = LuxuryGoldMuted,
+                        modifier = Modifier.size(52.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No results for \"$query\"",
+                        text = if (isArabic) "لا توجد نتائج لـ \"$query\"" else "No results for \"$query\"",
                         color = Color.White,
                         fontSize = 16.sp,
+                        fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Try searching for movie titles, shows, or channels",
+                        text = if (isArabic) "جرّب البحث باسم فيلم أو مسلسل أو قناة مباشرة" else "Try searching for movie titles, shows, or channels",
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -202,10 +215,10 @@ fun SearchScreen(
         } else {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(minSize = 130.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(minSize = 124.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(searchResults, key = { it.id }) { item ->

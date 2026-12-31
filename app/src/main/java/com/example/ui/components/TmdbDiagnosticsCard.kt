@@ -242,8 +242,11 @@ fun TmdbDiagnosticsCard(
                     Button(
                         onClick = onTestConnectionClick,
                         enabled = !report.isRunning,
-                        colors = ButtonDefaults.buttonColors(containerColor = KrasRed),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuxuryGold,
+                            contentColor = KrasOnGold
+                        ),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -252,28 +255,28 @@ fun TmdbDiagnosticsCard(
                     ) {
                         if (report.isRunning) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = KrasOnGold,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "جاري الفحص..." else "Testing...",
-                                color = Color.White,
+                                color = KrasOnGold,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.ExtraBold
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Speed,
                                 contentDescription = if (isArabic) "اختبار الاتصال" else "Test Connection",
-                                tint = Color.White,
+                                tint = KrasOnGold,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "اختبار الاتصال" else "Test Connection",
-                                color = Color.White,
+                                color = KrasOnGold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
