@@ -4,23 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!--
-        Monochrome icon variant for Android 13+ / Samsung One UI themed icons.
-        Uses the exact 3-piece folded-ribbon K silhouette with crisp separation gaps
-        so the folded ribbon geometry remains clearly recognizable in single-color mode.
-    -->
-    <!-- 1. Left Vertical Pillar (with rounded top-left corner, separated from the diagonal ribbon) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M39,28 L46.5,28 L46.5,44.5 C40.2,51.8 35.2,60.2 32.5,69.5 L32.5,34.5 C32.5,30.6 35.3,28 39,28 Z" />
 
-    <!-- 2. Sweeping Foreground Folded Ribbon (Bottom-Left to Top-Right) -->
+    <!-- Monochrome themed icon silhouette matching refined tall folded-ribbon K -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M32.5,80 C32.5,69.2 38.0,57.2 48.8,45.5 L61.5,32.2 C64.8,29.0 68.2,28 72.5,28 L76.5,28 L56.5,50.0 C48.4,59.0 43.4,68.0 40.4,76.2 C39.3,79.0 37.5,80 34.5,80 Z" />
-
-    <!-- 3. Lower-Right Leg (Separated below the diagonal ribbon by a crisp 2.2dp gap) -->
+        android:pathData="M40.5,28.0 L49.8,28.0 L49.8,79.3 Q45.1,79.0 40.5,80.0 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M59.2,50.8 L76.5,80 L63.8,80 C60.6,80 58.4,78.4 56.6,75.4 L49.8,63.2 L59.2,50.8 Z" />
+        android:pathData="M57.6,28.0 L67.5,28.0 L51.2,60.5 L51.2,44.4 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56.8,50.8 L67.5,80.0 Q62.3,79.0 57.4,79.3 L51.6,62.5 Z" />
 </vector>

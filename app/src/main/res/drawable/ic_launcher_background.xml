@@ -6,48 +6,23 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Pure luxurious AMOLED Black base (#000000) -->
+    <!-- Pure luxurious OLED Black base (#000000) matching reference icon -->
     <path
         android:fillColor="#000000"
         android:pathData="M0,0h108v108h-108z" />
 
-    <!-- Subtle top-left crimson silk rim wave in outer adaptive zone (matching reference icon) -->
-    <path android:pathData="M0,0 L42,0 C28,11 13,26 0,44 Z">
+    <!-- Ultra-subtle warm obsidian bottom sheen for Samsung One UI squircle depth -->
+    <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="0"
-                android:startY="0"
-                android:endX="32"
-                android:endY="32"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#88B20710" />
-                <item android:offset="0.65" android:color="#44E50914" />
+                android:centerX="54"
+                android:centerY="98"
+                android:gradientRadius="72"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#1A1710" />
+                <item android:offset="0.55" android:color="#080705" />
                 <item android:offset="1.0" android:color="#00000000" />
             </gradient>
         </aapt:attr>
     </path>
-    <path
-        android:pathData="M0,42 C13,25 27,11 41,0"
-        android:strokeWidth="0.9"
-        android:strokeColor="#AAFF2A34" />
-
-    <!-- Subtle bottom-right crimson silk rim wave in outer adaptive zone (matching reference icon) -->
-    <path android:pathData="M108,108 L64,108 C79,96 94,81 108,62 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="108"
-                android:startY="108"
-                android:endX="74"
-                android:endY="74"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#88B20710" />
-                <item android:offset="0.65" android:color="#44E50914" />
-                <item android:offset="1.0" android:color="#00000000" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:pathData="M66,108 C80,96 94,81 108,64"
-        android:strokeWidth="0.9"
-        android:strokeColor="#AAFF2A34" />
 </vector>

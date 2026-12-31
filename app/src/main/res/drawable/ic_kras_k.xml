@@ -6,179 +6,86 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!--
-        Approved KRAS TV 3D Folded-Ribbon Letter 'K' (Viewport X: 32..76.5, Y: 27..81)
-        Matches the reference image geometry and lighting:
-        1. Left Vertical Pillar: Rounded top-left corner, dark charcoal/obsidian body (#2A2A30 -> #08080C)
-           with a bright glowing crimson rim along the left and top edges.
-        2. Lower-Right Leg: Emerges from behind the diagonal ribbon with a deep cast shadow (#120103)
-           into a vibrant 3D crimson bevel (#E50914 -> #FF1E27 -> #6E0207).
-        3. Sweeping Foreground 3D Ribbon: Wraps from the bottom-left corner (32,81) in a smooth S-curve
-           up to the sharp top-right point (76.5,27) with sculpted crimson gradients and specular rim light.
-    -->
+    <!-- KRAS TV Luxury 3D Folded-Ribbon Gold 'K' for KrasLogo & Splash/Player branding -->
 
-    <!-- 1. LEFT VERTICAL PILLAR (Dark Obsidian Body + Glowing Red Rim) -->
-    <path android:pathData="M39,27 L47,27 L47,62 L32,81 L32,34 C32,29.8 35.1,27 39,27 Z">
+    <!-- 1. LOWER-RIGHT DIAGONAL LEG -->
+    <path android:pathData="M47.8,50.5 L57.4,47.0 L73.5,90.0 Q66.1,88.6 59.2,89.0 L47.2,59.5 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="32"
-                android:startY="27"
-                android:endX="47"
-                android:endY="75"
+                android:startX="52.0"
+                android:startY="48.5"
+                android:endX="67.8"
+                android:endY="89.8"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#2E2E36" />
-                <item android:offset="0.32" android:color="#191920" />
-                <item android:offset="0.68" android:color="#0B0B0F" />
-                <item android:offset="1.0" android:color="#050507" />
+                <item android:offset="0.0" android:color="#A66B00" />
+                <item android:offset="0.24" android:color="#D69700" />
+                <item android:offset="0.52" android:color="#FFD000" />
+                <item android:offset="1.0" android:color="#FFE200" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Subtle inner shadow on the vertical pillar right above the ribbon intersection -->
-    <path android:pathData="M32,52 L47,36 L47,62 L32,81 Z">
+    <!-- 2. UPPER-RIGHT DIAGONAL RIBBON -->
+    <path android:pathData="M59.4,18.0 L73.5,18.0 L48.2,67.5 L48.2,44.8 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="39"
-                android:startY="38"
-                android:endX="42"
-                android:endY="66"
+                android:startX="48.2"
+                android:startY="67.5"
+                android:endX="72.0"
+                android:endY="18.0"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#00000000" />
-                <item android:offset="0.6" android:color="#AA040406" />
-                <item android:offset="1.0" android:color="#EE020203" />
+                <item android:offset="0.0" android:color="#C98900" />
+                <item android:offset="0.20" android:color="#EEB600" />
+                <item android:offset="0.48" android:color="#FFD400" />
+                <item android:offset="1.0" android:color="#FFE400" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Left Pillar Glowing Crimson Rim Highlight (Left & Top Edges) -->
-    <path
-        android:pathData="M32.6,79.5 L32.6,34 C32.6,30.2 35.4,27.5 39,27.5 L47,27.5"
-        android:strokeWidth="1.35"
-        android:strokeLineCap="round">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="32"
-                android:startY="27"
-                android:endX="32"
-                android:endY="80"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#FFFF6B74" />
-                <item android:offset="0.25" android:color="#FFFF1E27" />
-                <item android:offset="0.65" android:color="#FFE50914" />
-                <item android:offset="1.0" android:color="#FFFF3842" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Left Pillar Subtle Right Inner Edge -->
-    <path
-        android:pathData="M46.6,27.2 L46.6,50"
-        android:strokeWidth="0.7"
-        android:strokeColor="#66B20710" />
-
-    <!-- 2. LOWER-RIGHT LEG (Emerges from behind the ribbon down to bottom-right) -->
-    <path android:pathData="M50,53 L57.5,44.5 L76.5,81 L63.5,81 C60.2,81 58.0,79.2 56.2,76.0 L46.5,58.5 Z">
+    <!-- Soft Warm Fold Crease Shadow strictly inside Upper Ribbon -->
+    <path android:pathData="M48.2,44.8 L55.0,31.2 L55.0,54.0 L48.2,67.5 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="49"
-                android:startY="46"
-                android:endX="74"
-                android:endY="81"
+                android:startX="48.2"
+                android:startY="56.0"
+                android:endX="55.0"
+                android:endY="51.6"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#140103" />
-                <item android:offset="0.22" android:color="#380206" />
-                <item android:offset="0.48" android:color="#D40812" />
-                <item android:offset="0.72" android:color="#FF1E27" />
-                <item android:offset="1.0" android:color="#7A0309" />
+                <item android:offset="0.0" android:color="#AA854E00" />
+                <item android:offset="0.55" android:color="#3CC28200" />
+                <item android:offset="1.0" android:color="#00FFD000" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Deep Cast Shadow on Lower-Right Leg under the Ribbon Overlap -->
-    <path android:pathData="M46.5,58.5 L57.5,44.5 L61.5,52.2 L50.8,65.2 Z">
+    <!-- 3. LEFT VERTICAL PILLAR -->
+    <path android:pathData="M34.5,18.0 L48.2,18.0 L48.2,89.0 Q41.3,88.6 34.5,90.0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="51"
-                android:startY="48"
-                android:endX="58"
-                android:endY="60"
+                android:startX="34.5"
+                android:startY="18.0"
+                android:endX="48.2"
+                android:endY="90.0"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#EE080102" />
-                <item android:offset="0.55" android:color="#AA1C0204" />
-                <item android:offset="1.0" android:color="#00590206" />
+                <item android:offset="0.0" android:color="#FFE400" />
+                <item android:offset="0.52" android:color="#FFD400" />
+                <item android:offset="0.86" android:color="#FFC900" />
+                <item android:offset="1.0" android:color="#F4BA00" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Lower-Right Leg Upper Edge Rim Highlight -->
-    <path
-        android:pathData="M57.5,44.8 L76.2,80.7"
-        android:strokeWidth="0.95">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="57.5"
-                android:startY="44.8"
-                android:endX="76.2"
-                android:endY="80.7"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#22FF1E27" />
-                <item android:offset="0.45" android:color="#EEFF4D58" />
-                <item android:offset="1.0" android:color="#AAFF1E27" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 3. SWEEPING FOREGROUND 3D CRIMSON RIBBON (Bottom-Left to Top-Right) -->
-    <path android:pathData="M32,81 C32,70 37.5,57.5 48.5,45.5 L61.5,31.5 C64.8,28.2 68.2,27 72.5,27 L76.5,27 L56.5,49.5 C48.2,58.8 43.2,68.2 40.2,76.8 C39.1,79.8 37.2,81 34.2,81 Z">
+    <!-- Subtle vertical depth shading along right fold edge -->
+    <path android:pathData="M45.6,43.5 L48.2,43.5 L48.2,69.0 L45.6,69.0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="32"
-                android:startY="81"
-                android:endX="76.5"
-                android:endY="27"
+                android:startX="48.2"
+                android:startY="56.0"
+                android:endX="45.6"
+                android:endY="56.0"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#FF2A34" />
-                <item android:offset="0.18" android:color="#8F030A" />
-                <item android:offset="0.45" android:color="#D80711" />
-                <item android:offset="0.78" android:color="#FF1822" />
-                <item android:offset="1.0" android:color="#FF4D58" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Ribbon 3D Upper-Left Specular Bevel Highlight -->
-    <path android:pathData="M32.4,80.5 C32.6,69.8 38.0,57.4 49.0,45.4 L61.8,31.6 C65.0,28.3 68.3,27.3 72.5,27.3 L75.8,27.3 L73.2,30.2 C69.2,30.2 66.2,31.4 63.0,34.6 L50.2,48.2 C39.8,59.4 34.6,70.6 33.6,80.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="32.4"
-                android:startY="80.5"
-                android:endX="75.8"
-                android:endY="27.3"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#EEFF7A82" />
-                <item android:offset="0.3" android:color="#88FF3842" />
-                <item android:offset="0.7" android:color="#AAFF525D" />
-                <item android:offset="1.0" android:color="#FFFF949B" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Ribbon Outer Curve Razor-Sharp Specular Rim Stroke -->
-    <path
-        android:pathData="M32.4,80.8 C32.4,70 37.8,57.5 48.6,45.5 L61.6,31.5 C64.8,28.2 68.2,27.3 72.5,27.3 L76.2,27.3"
-        android:strokeWidth="1.05"
-        android:strokeLineCap="round">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="32.4"
-                android:startY="80.8"
-                android:endX="76.2"
-                android:endY="27.3"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#FFFF858D" />
-                <item android:offset="0.25" android:color="#CCFF2A34" />
-                <item android:offset="0.65" android:color="#EEFF4D58" />
-                <item android:offset="1.0" android:color="#FFFFB8BE" />
+                <item android:offset="0.0" android:color="#55A06400" />
+                <item android:offset="1.0" android:color="#00FFD000" />
             </gradient>
         </aapt:attr>
     </path>
