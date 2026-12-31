@@ -8,35 +8,38 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LuxuryGold
+import com.example.ui.theme.LuxuryGoldMuted
+import com.example.ui.theme.OledBlack
+import com.example.ui.theme.OledHairline
 import com.example.ui.theme.OutfitFontFamily
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextMuted
 
 enum class NavScreen {
     HOME, MOVIES, SERIES, REELS, LIVE_TV, SETTINGS
@@ -46,105 +49,47 @@ enum class NavScreen {
 fun BottomNavBar(
     currentScreen: NavScreen,
     onScreenSelected: (NavScreen) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isArabic: Boolean = true
 ) {
-    val accentColor = MaterialTheme.colorScheme.primary
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(OledBlack)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
     ) {
-        // iOS 26 Frosted Liquid Glass Navigation Dock
+        HorizontalDivider(
+            thickness = 0.8.dp,
+            color = OledHairline
+        )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .drawWithCache {
-                    val radiusPx = size.height / 2f
-                    val corner = CornerRadius(radiusPx, radiusPx)
-                    val strokePx = 1.dp.toPx()
-
-                    val glassSurfaceBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xDC1A1E2C),
-                            Color(0xEB0B0D14)
-                        )
-                    )
-                    val topSpecularBrush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.48f),
-                            Color.Transparent
-                        )
-                    )
-                    val rimBorderBrush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.14f),
-                            accentColor.copy(alpha = 0.28f),
-                            Color.White.copy(alpha = 0.25f)
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height)
-                    )
-
-                    onDrawBehind {
-                        drawRoundRect(brush = glassSurfaceBrush, cornerRadius = corner)
-                        drawLine(
-                            brush = topSpecularBrush,
-                            start = Offset(radiusPx * 0.7f, strokePx),
-                            end = Offset(size.width - radiusPx * 0.7f, strokePx),
-                            strokeWidth = strokePx * 1.1f
-                        )
-                        drawRoundRect(
-                            brush = rimBorderBrush,
-                            cornerRadius = corner,
-                            style = Stroke(width = strokePx)
-                        )
-                    }
-                }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem(
-                label = "Home",
+            // 1. الرئيسية / Home
+            GoldOledNavItem(
+                label = if (isArabic) "الرئيسية" else "Home",
+                tagKey = "home",
                 isSelected = currentScreen == NavScreen.HOME,
                 onClick = { onScreenSelected(NavScreen.HOME) },
                 icon = { _, color ->
                     Icon(
                         imageVector = Icons.Default.Home,
-                        contentDescription = "Home",
+                        contentDescription = if (isArabic) "الرئيسية" else "Home",
                         tint = color,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             )
 
-            NavItem(
-                label = "Movies",
-                isSelected = currentScreen == NavScreen.MOVIES,
-                onClick = { onScreenSelected(NavScreen.MOVIES) },
-                icon = { isSel, color ->
-                    MovieCustomIcon(color = color, isSelected = isSel)
-                }
-            )
-
-            NavItem(
-                label = "Series",
-                isSelected = currentScreen == NavScreen.SERIES,
-                onClick = { onScreenSelected(NavScreen.SERIES) },
-                icon = { isSel, color ->
-                    SeriesCustomIcon(color = color, isSelected = isSel)
-                }
-            )
-
-            NavItem(
-                label = "Live TV",
+            // 2. البث المباشر / Live TV
+            GoldOledNavItem(
+                label = if (isArabic) "البث المباشر" else "Live TV",
+                tagKey = "live_tv",
                 isSelected = currentScreen == NavScreen.LIVE_TV,
                 onClick = { onScreenSelected(NavScreen.LIVE_TV) },
                 icon = { isSel, color ->
@@ -152,16 +97,45 @@ fun BottomNavBar(
                 }
             )
 
-            NavItem(
-                label = "Settings",
+            // 3. أفلام / Movies
+            GoldOledNavItem(
+                label = if (isArabic) "أفلام" else "Movies",
+                tagKey = "movies",
+                isSelected = currentScreen == NavScreen.MOVIES,
+                onClick = { onScreenSelected(NavScreen.MOVIES) },
+                icon = { isSel, color ->
+                    MovieCustomIcon(color = color, isSelected = isSel)
+                }
+            )
+
+            // 4. مسلسلات / Series
+            GoldOledNavItem(
+                label = if (isArabic) "مسلسلات" else "Series",
+                tagKey = "series",
+                isSelected = currentScreen == NavScreen.SERIES,
+                onClick = { onScreenSelected(NavScreen.SERIES) },
+                icon = { _, color ->
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = if (isArabic) "مسلسلات" else "Series",
+                        tint = color,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            )
+
+            // 5. المزيد / More (Settings)
+            GoldOledNavItem(
+                label = if (isArabic) "المزيد" else "More",
+                tagKey = "settings",
                 isSelected = currentScreen == NavScreen.SETTINGS,
                 onClick = { onScreenSelected(NavScreen.SETTINGS) },
                 icon = { _, color ->
                     Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
+                        imageVector = Icons.Default.MoreHoriz,
+                        contentDescription = if (isArabic) "المزيد" else "More",
                         tint = color,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(25.dp)
                     )
                 }
             )
@@ -170,30 +144,30 @@ fun BottomNavBar(
 }
 
 @Composable
-private fun NavItem(
+private fun GoldOledNavItem(
     label: String,
+    tagKey: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     icon: @Composable (isSelected: Boolean, color: Color) -> Unit
 ) {
-    val activeColor = MaterialTheme.colorScheme.primary
-    val targetColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else TextSecondary,
-        animationSpec = tween(200),
-        label = "nav_color"
+    val iconColor by animateColorAsState(
+        targetValue = if (isSelected) LuxuryGold else LuxuryGoldMuted,
+        animationSpec = tween(180),
+        label = "nav_icon_color_$tagKey"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSelected) LuxuryGold else TextMuted,
+        animationSpec = tween(180),
+        label = "nav_label_color_$tagKey"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.05f else 1.0f,
+        targetValue = if (isSelected) 1.06f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "nav_scale_$label"
-    )
-    val pillAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = tween(220),
-        label = "nav_pill_$label"
+        label = "nav_scale_$tagKey"
     )
 
     Column(
@@ -202,192 +176,121 @@ private fun NavItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
-            .drawWithCache {
-                val pillCorner = CornerRadius(size.height / 2f, size.height / 2f)
-                val pillBrush = Brush.linearGradient(
-                    colors = listOf(
-                        activeColor.copy(alpha = 0.34f * pillAlpha),
-                        activeColor.copy(alpha = 0.12f * pillAlpha)
-                    )
-                )
-                val pillBorder = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.42f * pillAlpha),
-                        activeColor.copy(alpha = 0.5f * pillAlpha)
-                    )
-                )
-                onDrawBehind {
-                    if (pillAlpha > 0.01f) {
-                        drawRoundRect(brush = pillBrush, cornerRadius = pillCorner)
-                        drawRoundRect(
-                            brush = pillBorder,
-                            cornerRadius = pillCorner,
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                }
-            }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-            .testTag("nav_${label.lowercase().replace(" ", "_")}"),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .testTag("nav_$tagKey"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        icon(isSelected, if (isSelected) activeColor else targetColor)
-        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier.size(26.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            icon(isSelected, iconColor)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontFamily = OutfitFontFamily,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = targetColor
+            color = labelColor,
+            maxLines = 1
         )
-        if (isSelected) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Box(
-                modifier = Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(activeColor)
+    }
+}
+
+// Custom Crisp Film Clapperboard Icon for Movies
+@Composable
+fun MovieCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 1.6.dp.toPx()
+
+        // Main clapper body
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(2.dp.toPx(), 7.5.dp.toPx()),
+            size = Size(w - 4.dp.toPx(), h - 9.5.dp.toPx()),
+            cornerRadius = CornerRadius(2.5.dp.toPx()),
+            style = Fill
+        )
+
+        // Top clapper bar with diagonal cinema stripes
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(2.dp.toPx(), 3.dp.toPx()),
+            size = Size(w - 4.dp.toPx(), 3.5.dp.toPx()),
+            cornerRadius = CornerRadius(1.5.dp.toPx()),
+            style = Fill
+        )
+
+        // Crisp black diagonal cutouts on top bar
+        val cutColor = OledBlack
+        for (i in 0..2) {
+            val x = 5.5.dp.toPx() + i * 4.5.dp.toPx()
+            drawLine(
+                color = cutColor,
+                start = Offset(x, 3.dp.toPx()),
+                end = Offset(x + 2.dp.toPx(), 6.5.dp.toPx()),
+                strokeWidth = stroke
             )
         }
     }
 }
 
-// Custom Film Clapperboard / Reel Icon for Movies
-@Composable
-fun MovieCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-
-        // Film body
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(2.dp.toPx(), 7.dp.toPx()),
-            size = Size(w - 4.dp.toPx(), h - 9.dp.toPx()),
-            cornerRadius = CornerRadius(3.dp.toPx()),
-            style = if (isSelected) androidx.compose.ui.graphics.drawscope.Fill else Stroke(width = 1.8.dp.toPx())
-        )
-
-        // Film sprocket perforations
-        val sprocColor = if (isSelected) Color.Black else color
-        val sprocSize = 2.dp.toPx()
-        for (i in 0..3) {
-            val x = 4.dp.toPx() + i * 5.dp.toPx()
-            drawCircle(sprocColor, radius = sprocSize / 2, center = Offset(x, 11.dp.toPx()))
-            drawCircle(sprocColor, radius = sprocSize / 2, center = Offset(x, h - 5.dp.toPx()))
-        }
-
-        // Top clapper stripe
-        val clapperPath = Path().apply {
-            moveTo(2.dp.toPx(), 6.dp.toPx())
-            lineTo(w - 2.dp.toPx(), 4.dp.toPx())
-            lineTo(w - 2.dp.toPx(), 7.dp.toPx())
-            lineTo(2.dp.toPx(), 9.dp.toPx())
-            close()
-        }
-        drawPath(clapperPath, color = color)
-    }
-}
-
-// Custom Dual Screen / Staggered Episode Stack for Series
+// Custom Series Icon (preserved for compatibility)
 @Composable
 fun SeriesCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(24.dp)) {
+    Canvas(modifier = modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-
-        // Background screen (offset top right)
-        drawRoundRect(
-            color = color.copy(alpha = 0.5f),
-            topLeft = Offset(6.dp.toPx(), 2.dp.toPx()),
-            size = Size(w - 8.dp.toPx(), h - 9.dp.toPx()),
-            cornerRadius = CornerRadius(2.5.dp.toPx()),
-            style = Stroke(width = 1.4.dp.toPx())
-        )
-
-        // Foreground primary screen
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(2.dp.toPx(), 6.dp.toPx()),
-            size = Size(w - 8.dp.toPx(), h - 9.dp.toPx()),
-            cornerRadius = CornerRadius(3.dp.toPx()),
-            style = if (isSelected) androidx.compose.ui.graphics.drawscope.Fill else Stroke(width = 1.8.dp.toPx())
-        )
-
-        // Play triangle inside foreground screen
-        val playColor = if (isSelected) Color.Black else color
         val playPath = Path().apply {
-            val cx = (w - 8.dp.toPx()) / 2 + 2.dp.toPx()
-            val cy = (h - 9.dp.toPx()) / 2 + 6.dp.toPx()
-            moveTo(cx - 2.dp.toPx(), cy - 3.5.dp.toPx())
-            lineTo(cx + 3.5.dp.toPx(), cy)
-            lineTo(cx - 2.dp.toPx(), cy + 3.5.dp.toPx())
+            moveTo(w * 0.28f, h * 0.16f)
+            lineTo(w * 0.84f, h * 0.50f)
+            lineTo(w * 0.28f, h * 0.84f)
             close()
         }
-        drawPath(playPath, color = playColor)
-
-        // TV Stand base
-        drawLine(
-            color = color,
-            start = Offset(5.dp.toPx(), h - 2.dp.toPx()),
-            end = Offset(13.dp.toPx(), h - 2.dp.toPx()),
-            strokeWidth = 1.8.dp.toPx()
-        )
+        drawPath(playPath, color = color, style = if (isSelected) Fill else Fill)
     }
 }
 
-// Custom Live Broadcast Antenna / Signal Wave for Live TV
+// Custom Sleek Flat-Screen TV Monitor Icon for Live TV (matching reference screenshot)
 @Composable
 fun LiveTvCustomIcon(color: Color, isSelected: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(24.dp)) {
+    Canvas(modifier = modifier.size(23.dp)) {
         val w = size.width
         val h = size.height
-        val cx = w / 2
-        val cy = h / 2 + 2.dp.toPx()
+        val stroke = 1.7.dp.toPx()
 
-        // Center transmitter beacon
-        drawCircle(
+        // Screen bezel
+        drawRoundRect(
             color = color,
-            radius = 3.dp.toPx(),
-            center = Offset(cx, cy)
+            topLeft = Offset(2.dp.toPx(), 3.5.dp.toPx()),
+            size = Size(w - 4.dp.toPx(), h - 9.5.dp.toPx()),
+            cornerRadius = CornerRadius(2.8.dp.toPx()),
+            style = if (isSelected) Fill else Stroke(width = stroke)
         )
 
-        // Outer radiating broadcast waves (left and right)
-        drawArc(
-            color = color,
-            startAngle = 210f,
-            sweepAngle = 100f,
-            useCenter = false,
-            topLeft = Offset(cx - 7.dp.toPx(), cy - 7.dp.toPx()),
-            size = Size(14.dp.toPx(), 14.dp.toPx()),
-            style = Stroke(width = 1.6.dp.toPx())
-        )
-
-        drawArc(
-            color = color.copy(alpha = if (isSelected) 1f else 0.6f),
-            startAngle = 220f,
-            sweepAngle = 80f,
-            useCenter = false,
-            topLeft = Offset(cx - 10.dp.toPx(), cy - 10.dp.toPx()),
-            size = Size(20.dp.toPx(), 20.dp.toPx()),
-            style = Stroke(width = 1.6.dp.toPx())
-        )
-
-        // Antenna tower base
+        // Stand neck
         drawLine(
             color = color,
-            start = Offset(cx, cy + 3.dp.toPx()),
-            end = Offset(cx, h - 2.dp.toPx()),
-            strokeWidth = 1.8.dp.toPx()
+            start = Offset(w / 2f, h - 6.dp.toPx()),
+            end = Offset(w / 2f, h - 3.dp.toPx()),
+            strokeWidth = stroke
         )
+
+        // Stand base
         drawLine(
             color = color,
-            start = Offset(cx - 4.dp.toPx(), h - 2.dp.toPx()),
-            end = Offset(cx + 4.dp.toPx(), h - 2.dp.toPx()),
-            strokeWidth = 1.8.dp.toPx()
+            start = Offset(w * 0.30f, h - 3.dp.toPx()),
+            end = Offset(w * 0.70f, h - 3.dp.toPx()),
+            strokeWidth = stroke
         )
     }
 }

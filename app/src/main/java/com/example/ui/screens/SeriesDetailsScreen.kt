@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,11 +11,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.ManageSearch
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,22 +51,35 @@ import com.example.ui.components.MediaCard
 import com.example.ui.components.ResolutionBadge
 import com.example.ui.components.TmdbCastCarouselSection
 import com.example.ui.components.TmdbManualMatchDialog
+import com.example.ui.components.liquidPressClickable
 import com.example.ui.theme.*
+import java.util.Locale
+
+private fun formatSeriesResumeClock(millis: Long): String {
+    val totalSec = (millis / 1000L).coerceAtLeast(0L)
+    val hrs = totalSec / 3600L
+    val mins = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    return if (hrs > 0L) {
+        String.format(Locale.US, "%02d:%02d:%02d", hrs, mins, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+}
 
 /**
- * Premium Netflix-style TV Series Details Screen (Full-Screen / Modal Sheet).
+ * High-Precision Pure OLED Black & Luxury Gold TV Series Details Screen.
  *
- * Features:
- * - Large cinematic backdrop image with subtle dark gradient overlays
- * - Series title, rating, year, genres, and description
- * - Prominent Red ▶ "Play Series" button (starts first available episode or resumes last-watched episode)
- * - Seasons selector tabs
- * - Complete episode list with episode number, title, thumbnail, duration, and plot
- * - Tapping an episode starts playback of that specific episode immediately
- * - Trailer button (opens YouTube search/trailer)
- * - Similar Series recommendations row
- * - Full Android back-button navigation support
- * - Bilingual support (Arabic and English)
+ * Matches the luxury gold aesthetic across the app with:
+ * - Seamless full-bleed top hero backdrop fading into pure OLED black
+ * - Minimal floating Back arrow & Favorite star icons
+ * - Crisp bold title + single warm gold metadata row (Year • Seasons • Rating ★)
+ * - Tall Luxury Gold Resume Episode card with timestamp + gold "من البداية" pill when watch history exists,
+ *   or full-width gold "شاهد الآن" CTA pill
+ * - Compact gold "الإعلان / Trailer" pill button
+ * - Dark OLED "تنزيل / Download" card bar with gold icon & "حفظ / Save" label
+ * - Warm gold "القصة / Story" section, TMDB Cast Carousel & Manual Match
+ * - Gold Season selector tabs, sleek OLED Episode rows, and Similar Series
  */
 @Composable
 fun SeriesDetailsScreen(
@@ -85,6 +103,7 @@ fun SeriesDetailsScreen(
     onSearchManualMatch: (String, String) -> Unit = { _, _ -> },
     onApplyManualMatch: (TmdbSearchCandidate) -> Unit = {},
     onClearManualMatch: () -> Unit = {},
+    onPlayEpisodeFromBeginning: ((MediaItem, Episode) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
@@ -137,7 +156,7 @@ fun SeriesDetailsScreen(
         }
     }
 
-    // Determine target episode for "Play Series" primary action (resume last watched or first episode)
+    // Determine target episode for primary action (resume last watched or first episode)
     val targetResumeEpisode: Episode? = remember(activeSeason, allSeasonEpisodes, lastWatched) {
         if (lastWatched != null) {
             allSeasonEpisodes.find { it.id == lastWatched.mediaId }
@@ -198,23 +217,28 @@ fun SeriesDetailsScreen(
         details.cover.ifBlank { seriesItem.streamIcon.ifBlank { richMetadata?.posterUrl.orEmpty() } }
     }
 
+    val goldBrush = Brush.horizontalGradient(
+        colors = listOf(LuxuryGoldLight, LuxuryGold, LuxuryGoldDeep)
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(CinemaBlack)
+            .background(OledBlack)
             .testTag("series_details_screen")
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 80.dp)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 72.dp)
         ) {
-            // 1. Cinematic Backdrop Header Hero (TMDb backdrop -> Blurred IPTV poster fallback -> Atmospheric gradient)
+            // 1. Seamless Full-Bleed Dark-Faded Top Hero Backdrop + Floating Back & Star + Title/Metadata
             item(key = "series_backdrop_hero") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(380.dp)
+                        .height(370.dp)
                 ) {
                     CinematicDetailsBackdrop(
                         backdropUrl = effectiveBackdropUrl,
@@ -223,263 +247,229 @@ fun SeriesDetailsScreen(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Top Bar (Back and Favorite)
+                    // Minimalist Top Floating Bar (Back Arrow on Start, Favorite Star on End)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.6f))
-                                .border(1.dp, GlassBorder, CircleShape)
+                                .size(44.dp)
                                 .testTag("series_details_back_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = if (isArabic) "رجوع" else "Back",
-                                tint = Color.White
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
 
                         IconButton(
                             onClick = onToggleFavorite,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.6f))
-                                .border(1.dp, GlassBorder, CircleShape)
+                                .size(44.dp)
                                 .testTag("series_details_fav_button")
                         ) {
                             Icon(
-                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                                 contentDescription = if (isArabic) "المفضلة" else "Favorite",
-                                tint = if (isFavorite) KrasRed else Color.White
+                                tint = if (isFavorite) LuxuryGold else Color.White,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }
 
-                    // Floating Poster & Main Series Title / Badges
-                    Row(
+                    // Bottom Title & Single Gold Metadata Line
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomStart)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val posterThumb = details.cover.ifBlank { seriesItem.streamIcon }.takeIf { it.isNotBlank() }
-                        if (posterThumb != null) {
-                            Box(
-                                modifier = Modifier
-                                    .width(100.dp)
-                                    .height(148.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(CinemaCard)
-                                    .border(1.2.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                            ) {
-                                AsyncImage(
-                                    model = posterThumb,
-                                    contentDescription = details.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                        Text(
+                            text = details.name,
+                            color = Color.White,
+                            fontSize = 27.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 33.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        val metaParts = buildList {
+                            val yearStr = details.releaseDate.take(4).ifBlank { seriesItem.year.take(4) }
+                            if (yearStr.isNotBlank()) add(yearStr)
+                            if (details.seasons.isNotEmpty()) {
+                                add(
+                                    if (isArabic) "${details.seasons.size} مواسم"
+                                    else "${details.seasons.size} Seasons"
                                 )
+                            }
+                            if (details.rating > 0.0) {
+                                add("${String.format(Locale.US, "%.1f", details.rating)} ★")
                             }
                         }
-
-                        Column(modifier = Modifier.weight(1f)) {
+                        if (metaParts.isNotEmpty()) {
                             Text(
-                                text = details.name,
-                                color = Color.White,
-                                fontSize = 22.sp,
+                                text = metaParts.joinToString("  •  "),
+                                color = LuxuryGoldText,
+                                fontSize = 14.sp,
                                 fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.Black,
-                                lineHeight = 26.sp,
-                                maxLines = 2,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                ResolutionBadge(
-                                    resolution = details.quality.ifBlank {
-                                        seriesItem.quality.ifBlank { seriesItem.resolution }
-                                    },
-                                    isLive = false
-                                )
-
-                                if (details.rating > 0.0) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color.White.copy(alpha = 0.12f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = RatingYellow,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = String.format("%.1f", details.rating),
-                                            color = RatingYellow,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-
-                                if (details.releaseDate.isNotBlank()) {
-                                    Text(
-                                        text = details.releaseDate,
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-
-                                if (details.seasons.isNotEmpty()) {
-                                    Text(
-                                        text = if (isArabic) "${details.seasons.size} مواسم" else "${details.seasons.size} Seasons",
-                                        color = KrasRedBright,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            val localizedSeriesGenre = remember(details.genre, seriesItem.genre, seriesItem.categoryName, preferArabicMetadata) {
-                                TmdbMetadataMatcher.localizeGenres(
-                                    details.genre.ifBlank { seriesItem.genre.ifBlank { seriesItem.categoryName } },
-                                    preferArabic = preferArabicMetadata
-                                )
-                            }
-                            if (localizedSeriesGenre.isNotBlank()) {
-                                val genreIsArabic = TmdbMetadataMatcher.containsArabicScript(localizedSeriesGenre)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = localizedSeriesGenre,
-                                    color = TextSecondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(
-                                        textDirection = if (genreIsArabic) TextDirection.Rtl else TextDirection.Ltr
-                                    ),
-                                    modifier = Modifier.testTag("series_details_genre_text")
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // 2. Play Series / Resume Primary Action & Secondary Buttons
+            // 2. Luxury Gold Action Stack (Resume / Watch Now -> From Beginning -> Trailer -> Download Bar)
             item(key = "series_action_buttons") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val playLabel = if (lastWatched != null && lastWatched.seasonNum != null && lastWatched.episodeNum != null) {
-                        if (isArabic) "متابعة م${lastWatched.seasonNum}:ح${lastWatched.episodeNum}"
-                        else "Resume S${lastWatched.seasonNum}:E${lastWatched.episodeNum}"
-                    } else {
-                        if (isArabic) "تشغيل المسلسل (الحلقة 1)" else "Play Series (Episode 1)"
-                    }
+                    val hasResume = lastWatched != null && lastWatched.positionMs > 5_000L
+                    val activeEpisode = targetResumeEpisode ?: activeSeason?.episodes?.firstOrNull()
 
-                    // Prominent Red "▶ Play Series" Button
-                    Button(
-                        onClick = {
-                            if (targetResumeEpisode != null) {
-                                onPlayEpisode(seriesItem, targetResumeEpisode)
-                            } else {
-                                val first = activeSeason?.episodes?.firstOrNull()
-                                if (first != null) onPlayEpisode(seriesItem, first)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = KrasRed,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("series_play_primary_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = if (isArabic) "تشغيل" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = playLabel,
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    if (hasResume && lastWatched != null) {
+                        val epTag = if (lastWatched.seasonNum != null && lastWatched.episodeNum != null) {
+                            if (isArabic) "م${lastWatched.seasonNum}:ح${lastWatched.episodeNum} • ${formatSeriesResumeClock(lastWatched.positionMs)}"
+                            else "S${lastWatched.seasonNum}:E${lastWatched.episodeNum} • ${formatSeriesResumeClock(lastWatched.positionMs)}"
+                        } else {
+                            formatSeriesResumeClock(lastWatched.positionMs)
+                        }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Secondary Buttons (My List + Trailer)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onToggleFavorite,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = Color.White
-                            ),
-                            border = ButtonDefaults.outlinedButtonBorder.copy(
-                                brush = Brush.horizontalGradient(listOf(GlassBorder, GlassBorder))
-                            ),
-                            shape = RoundedCornerShape(10.dp),
+                        // Tall Gold "Resume Where You Left Off" Card
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .testTag("series_my_list_button")
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(goldBrush)
+                                .liquidPressClickable(pressedScale = 0.98f) {
+                                    if (activeEpisode != null) onPlayEpisode(seriesItem, activeEpisode)
+                                }
+                                .padding(horizontal = 20.dp)
+                                .testTag("series_play_primary_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = if (isArabic) "تشغيل" else "Play",
+                                    tint = Color(0xFF0A0A0A),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isArabic) "استئناف من حيث توقفت" else "Resume Where You Left Off",
+                                        color = Color(0xFF0A0A0A),
+                                        fontSize = 16.sp,
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = epTag,
+                                        color = Color(0xFF3E3204),
+                                        fontSize = 13.sp,
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                             Icon(
-                                imageVector = if (isFavorite) Icons.Default.Check else Icons.Default.Add,
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = if (isFavorite) KrasRed else Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isFavorite) {
-                                    if (isArabic) "في قائمتي" else "In My List"
-                                } else {
-                                    if (isArabic) "قائمتي" else "My List"
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                tint = Color(0xFF0A0A0A),
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
-                        // Trailer Button (Official TMDb YouTube Trailer when available, else search fallback)
-                        OutlinedButton(
-                            onClick = {
+                        // Full-Width Gold "من البداية / From Beginning" Pill
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(goldBrush)
+                                .liquidPressClickable(pressedScale = 0.98f) {
+                                    if (activeEpisode != null) {
+                                        if (onPlayEpisodeFromBeginning != null) {
+                                            onPlayEpisodeFromBeginning(seriesItem, activeEpisode)
+                                        } else {
+                                            onPlayEpisode(seriesItem, activeEpisode)
+                                        }
+                                    }
+                                }
+                                .testTag("series_play_from_beginning_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isArabic) "من البداية" else "From Beginning",
+                                color = Color(0xFF0A0A0A),
+                                fontSize = 16.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    } else {
+                        // Full-Width Gold "شاهد الآن / Watch Now" Pill
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(goldBrush)
+                                .liquidPressClickable(pressedScale = 0.98f) {
+                                    if (activeEpisode != null) onPlayEpisode(seriesItem, activeEpisode)
+                                }
+                                .testTag("series_play_primary_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = if (isArabic) "تشغيل" else "Play",
+                                tint = Color(0xFF0A0A0A),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isArabic) "شاهد الآن" else "Watch Now",
+                                color = Color(0xFF0A0A0A),
+                                fontSize = 16.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    // Compact Gold "الإعلان / Trailer" Pill Button
+                    Box(
+                        modifier = Modifier
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(goldBrush)
+                            .liquidPressClickable(pressedScale = 0.96f) {
                                 try {
                                     val trailerUri = if (officialTrailerKey.isNotBlank()) {
                                         Uri.parse("https://www.youtube.com/watch?v=${Uri.encode(officialTrailerKey)}")
@@ -490,93 +480,129 @@ fun SeriesDetailsScreen(
                                 } catch (e: Exception) {
                                     e.printStackTrace()
                                 }
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = Color.White
-                            ),
-                            border = ButtonDefaults.outlinedButtonBorder.copy(
-                                brush = Brush.horizontalGradient(listOf(GlassBorder, GlassBorder))
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("series_trailer_button")
+                            }
+                            .padding(horizontal = 26.dp)
+                            .testTag("series_trailer_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isArabic) "الإعلان" else "Trailer",
+                            color = Color(0xFF0A0A0A),
+                            fontSize = 15.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    // Dark OLED "تنزيل / Download" + Gold "حفظ / Save" Bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(OledSurface)
+                            .border(0.8.dp, OledHairline, RoundedCornerShape(16.dp))
+                            .liquidPressClickable(pressedScale = 0.98f) {
+                                if (activeEpisode != null) {
+                                    onDownloadEpisode(seriesItem, activeEpisode)
+                                    Toast.makeText(
+                                        context,
+                                        if (isArabic) "تمت إضافة الحلقة ${activeEpisode.episodeNum} إلى التنزيلات"
+                                        else "Added Episode ${activeEpisode.episodeNum} to Downloads",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                            .padding(horizontal = 18.dp)
+                            .testTag("series_download_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Movie,
+                                imageVector = Icons.Default.FileDownload,
                                 contentDescription = null,
-                                tint = RatingYellow,
-                                modifier = Modifier.size(18.dp)
+                                tint = LuxuryGold,
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = when {
-                                    officialTrailerKey.isNotBlank() && richMetadata?.trailerLanguage == "ar" -> {
-                                        if (isArabic) "الإعلان الرسمي (عربي)" else "Trailer (AR)"
-                                    }
-                                    officialTrailerKey.isNotBlank() -> {
-                                        if (isArabic) "الإعلان الرسمي" else "Official Trailer"
-                                    }
-                                    else -> {
-                                        if (isArabic) "الإعلان الدعائي" else "Trailer"
-                                    }
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = if (isArabic) "تنزيل" else "Download",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold
                             )
                         }
+
+                        Text(
+                            text = if (isArabic) "حفظ" else "Save",
+                            color = LuxuryGold,
+                            fontSize = 14.sp,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
 
-            // 3. Series Synopsis, Cast with Actor Photos & Manual TMDb Match
+            // 3. Story Section ("القصة"), Genre, Manual TMDb Match & Cast Carousel
             item(key = "series_synopsis_section") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
                     DetailsOverviewSection(
                         itemKey = "${seriesItem.id}_${details.seriesId}",
                         mediaTitle = details.name,
-                        sectionTitle = if (isArabic) "القصة" else "Overview",
+                        sectionTitle = if (isArabic) "القصة" else "Story",
                         plot = details.plot,
                         isLoading = isLoading,
                         isArabic = isArabic
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    val localizedSeriesGenre = remember(details.genre, seriesItem.genre, seriesItem.categoryName, preferArabicMetadata) {
+                        TmdbMetadataMatcher.localizeGenres(
+                            details.genre.ifBlank { seriesItem.genre.ifBlank { seriesItem.categoryName } },
+                            preferArabic = preferArabicMetadata
+                        )
+                    }
+                    val firstAir = richMetadata?.releaseDate?.takeIf { it.isNotBlank() } ?: details.releaseDate
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val firstAir = richMetadata?.releaseDate?.takeIf { it.isNotBlank() } ?: details.releaseDate
-                        if (firstAir.isNotBlank()) {
-                            Text(
-                                text = if (isArabic) "أول عرض: $firstAir" else "First Aired: $firstAir",
-                                color = TextMuted,
-                                fontSize = 11.sp
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.width(1.dp))
-                        }
+                        val genreIsArabic = TmdbMetadataMatcher.containsArabicScript(localizedSeriesGenre)
+                        Text(
+                            text = listOf(localizedSeriesGenre, firstAir).filter { it.isNotBlank() }.joinToString(" • "),
+                            color = TextMuted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                textDirection = if (genreIsArabic) TextDirection.Rtl else TextDirection.Ltr
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("series_details_genre_text")
+                        )
 
                         TextButton(
                             onClick = { showManualMatchDialog = true },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
+                                .defaultMinSize(minHeight = 40.dp)
                                 .testTag("series_fix_match_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ManageSearch,
                                 contentDescription = if (isArabic) "تصحيح مطابقة TMDb" else "Fix TMDb Match",
-                                tint = AccentCyan,
+                                tint = LuxuryGoldText,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -586,14 +612,14 @@ fun SeriesDetailsScreen(
                                 } else {
                                     if (isArabic) "تصحيح المطابقة" else "Fix Match"
                                 },
-                                color = AccentCyan,
+                                color = LuxuryGoldText,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     TmdbCastCarouselSection(
                         castMembers = richMetadata?.castMembers.orEmpty(),
@@ -605,49 +631,73 @@ fun SeriesDetailsScreen(
                 }
             }
 
-            // 4. Seasons Selector Tabs
+            // 4. Seasons Selector Tabs (Luxury Gold pills)
             if (details.seasons.isNotEmpty()) {
                 item(key = "seasons_selector_section") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 16.dp)
+                            .padding(top = 14.dp)
                     ) {
-                        Text(
-                            text = if (isArabic) "الحلقات والمواسم" else "Episodes & Seasons",
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "الحلقات والمواسم" else "Episodes & Seasons",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(LuxuryGoldBadgeBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${activeSeason?.episodes?.size ?: 0}",
+                                    color = LuxuryGold,
+                                    fontSize = 12.sp,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(details.seasons.indices.toList()) { index ->
                                 val season = details.seasons[index]
                                 val isSelected = index == selectedSeasonIndex
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) KrasRed else CinemaCard)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) LuxuryGold else OledSurface)
                                         .border(
-                                            1.dp,
-                                            if (isSelected) KrasRedBright else GlassBorder,
-                                            RoundedCornerShape(8.dp)
+                                            0.8.dp,
+                                            if (isSelected) LuxuryGold else OledHairline,
+                                            RoundedCornerShape(50)
                                         )
                                         .clickable { selectedSeasonIndex = index }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
                                         .testTag("season_tab_$index")
                                 ) {
                                     Text(
                                         text = season.name,
-                                        color = Color.White,
+                                        color = if (isSelected) Color(0xFF0A0A0A) else Color.White,
                                         fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -669,15 +719,15 @@ fun SeriesDetailsScreen(
                                 Text(
                                     text = seasonOverview,
                                     color = TextSecondary,
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 19.sp,
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
                                     textAlign = TextAlign.Start,
                                     style = TextStyle(
                                         textDirection = if (seasonOverviewIsArabic) TextDirection.Rtl else TextDirection.Ltr
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        .padding(horizontal = 20.dp, vertical = 4.dp)
                                         .testTag("season_overview_text")
                                 )
                             }
@@ -687,29 +737,34 @@ fun SeriesDetailsScreen(
                 }
             }
 
-            // 5. Episode List with Numbers, Thumbnails, Duration, and Plot
+            // 5. Sleek OLED Episode List with Gold Accents
             if (activeSeason != null && activeSeason.episodes.isNotEmpty()) {
                 items(activeSeason.episodes, key = { it.id }) { ep ->
+                    val epProgress = watchHistory.firstOrNull { it.mediaId == ep.id && it.durationMs > 0L }
+                    val epProgressRatio = if (epProgress != null && epProgress.durationMs > 0L) {
+                        (epProgress.positionMs.toFloat() / epProgress.durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(CinemaCard)
-                            .border(1.dp, GlassBorder, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(OledSurface)
+                            .border(0.8.dp, OledHairline, RoundedCornerShape(14.dp))
                             .clickable { onPlayEpisode(seriesItem, ep) }
                             .padding(10.dp)
                             .testTag("episode_item_${ep.episodeNum}"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Episode Thumbnail or Play Icon Badge
+                        // Episode Thumbnail with Play Badge & optional gold progress bar
                         val epThumb = ep.coverUrl.ifBlank { details.backdrop.ifBlank { details.cover } }.takeIf { it.isNotBlank() }
                         Box(
                             modifier = Modifier
-                                .width(80.dp)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(CinemaCardElevated),
+                                .width(92.dp)
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(OledSurfaceElevated),
                             contentAlignment = Alignment.Center
                         ) {
                             if (epThumb != null) {
@@ -728,14 +783,31 @@ fun SeriesDetailsScreen(
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = if (isArabic) "تشغيل الحلقة" else "Play Episode",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                tint = LuxuryGold,
+                                modifier = Modifier.size(26.dp)
                             )
+
+                            if (epProgressRatio > 0.02f) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .height(3.dp)
+                                        .background(Color.Black.copy(alpha = 0.65f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(epProgressRatio)
+                                            .fillMaxHeight()
+                                            .background(LuxuryGold)
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        // Episode Details (Number, Title, Quality, Duration, Plot)
+                        // Episode Details
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -744,8 +816,9 @@ fun SeriesDetailsScreen(
                                 Text(
                                     text = "${ep.episodeNum}. ${ep.title}",
                                     color = Color.White,
+                                    fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -759,14 +832,14 @@ fun SeriesDetailsScreen(
                             val verifiedEpPlot = TmdbMetadataMatcher.sanitizeSynopsis(ep.plot, ep.title)
                             if (verifiedEpPlot.isNotEmpty()) {
                                 val epPlotIsArabic = TmdbMetadataMatcher.containsArabicScript(verifiedEpPlot)
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 CompositionLocalProvider(
                                     LocalLayoutDirection provides if (epPlotIsArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
                                 ) {
                                     Text(
                                         text = verifiedEpPlot,
                                         color = TextSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         lineHeight = 16.sp,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
@@ -780,11 +853,12 @@ fun SeriesDetailsScreen(
                             }
 
                             if (ep.durationSec > 0) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = if (isArabic) "${ep.durationSec / 60} دقيقة" else "${ep.durationSec / 60}m",
-                                    color = TextMuted,
-                                    fontSize = 10.sp
+                                    color = LuxuryGoldText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
@@ -794,8 +868,8 @@ fun SeriesDetailsScreen(
                             Icon(
                                 imageVector = Icons.Default.FileDownload,
                                 contentDescription = if (isArabic) "تنزيل الحلقة" else "Download Episode",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(20.dp)
+                                tint = LuxuryGold,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -809,7 +883,7 @@ fun SeriesDetailsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
-                            color = KrasRedBright,
+                            color = LuxuryGold,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -827,15 +901,15 @@ fun SeriesDetailsScreen(
                         Text(
                             text = if (isArabic) "مسلسلات مشابهة" else "More Like This",
                             color = Color.White,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                         )
 
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(similarSeries, key = { it.id }) { sim ->
                                 MediaCard(

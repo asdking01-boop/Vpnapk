@@ -9,26 +9,26 @@ import com.example.data.model.KrasPremiumTheme
 import com.example.ui.premium.KrasPremiumPalettes
 
 private val KrasDarkColorScheme = darkColorScheme(
-    primary = KrasRed,
-    onPrimary = Color.White,
-    primaryContainer = KrasRedDark,
-    onPrimaryContainer = Color.White,
-    secondary = KrasRedBright,
-    onSecondary = Color.White,
-    tertiary = RatingYellow,
+    primary = LuxuryGold,
+    onPrimary = Color.Black,
+    primaryContainer = LuxuryGoldBadgeBg,
+    onPrimaryContainer = LuxuryGold,
+    secondary = LuxuryGoldLight,
+    onSecondary = Color.Black,
+    tertiary = LuxuryGoldDeep,
     onTertiary = Color.Black,
-    background = CinemaBlack,
+    background = OledBlack,
     onBackground = TextPrimary,
     surface = CinemaDark,
     onSurface = TextPrimary,
-    surfaceVariant = CinemaCard,
+    surfaceVariant = OledSurface,
     onSurfaceVariant = TextSecondary,
-    outline = GlassBorder
+    outline = OledHairline
 )
 
 @Composable
 fun KrasTvTheme(
-    accentColor: Color = KrasRed,
+    accentColor: Color = LuxuryGold,
     isPremiumStyle: Boolean = false,
     premiumTheme: KrasPremiumTheme = KrasPremiumTheme.MIDNIGHT_BLACK,
     content: @Composable () -> Unit
@@ -36,7 +36,8 @@ fun KrasTvTheme(
     val dynamicScheme = if (!isPremiumStyle) {
         KrasDarkColorScheme.copy(
             primary = accentColor,
-            secondary = if (accentColor == KrasRed) KrasRedBright else accentColor
+            onPrimary = if (accentColor == LuxuryGold || accentColor == AccentGold || accentColor == AccentCyan || accentColor == AccentEmerald) Color.Black else Color.White,
+            secondary = if (accentColor == LuxuryGold) LuxuryGoldLight else accentColor
         )
     } else {
         val palette = KrasPremiumPalettes.forTheme(premiumTheme)

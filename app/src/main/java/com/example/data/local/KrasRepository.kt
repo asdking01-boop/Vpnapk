@@ -1118,7 +1118,7 @@ class KrasRepository(context: Context) {
             } catch (_: Exception) {
                 AspectRatioMode.FIT
             },
-            language = prefs.getString("language", "English") ?: "English",
+            language = prefs.getString("language", "Arabic") ?: "Arabic",
             parentalPin = prefs.getString("parentalPin", "") ?: "",
             parentalEnabled = prefs.getBoolean("parentalEnabled", false),
             playIntroSound = prefs.getBoolean("playIntroSound", true),

@@ -122,10 +122,10 @@ class MainActivity : ComponentActivity() {
             val accentColor = remember(userSettings.accentColorIndex) {
                 when (userSettings.accentColorIndex) {
                     1 -> AccentCyan
-                    2 -> AccentGold
+                    2 -> KrasRed
                     3 -> AccentEmerald
                     4 -> AccentPurple
-                    else -> KrasRed
+                    else -> LuxuryGold
                 }
             }
 
@@ -498,7 +498,8 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     BottomNavBar(
                                         currentScreen = currentScreen,
-                                        onScreenSelected = handleScreenSelect
+                                        onScreenSelected = handleScreenSelect,
+                                        isArabic = isArabic
                                     )
                                 }
                             }
@@ -561,7 +562,8 @@ class MainActivity : ComponentActivity() {
                                         isLoading = isLoading,
                                         cardStyle = userSettings.cardStyle,
                                         favorites = favorites,
-                                        onEnsureLocalizedMetadata = { item -> viewModel.ensureLocalizedMetadataOnDemand(item) }
+                                        onEnsureLocalizedMetadata = { item -> viewModel.ensureLocalizedMetadataOnDemand(item) },
+                                        isArabic = isArabic
                                     )
 
                                     NavScreen.MOVIES -> MoviesScreen(
@@ -729,18 +731,18 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            // Non-blocking Liquid Glass sync progress indicator
+                            // Non-blocking sync progress indicator
                             if (syncProgress != null) {
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(bottom = 92.dp)
-                                        .liquidGlassPanel(cornerRadius = 22.dp, accentGlow = KrasRed)
+                                        .liquidGlassPanel(cornerRadius = 22.dp, accentGlow = LuxuryGold)
                                         .padding(horizontal = 16.dp, vertical = 9.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         CircularProgressIndicator(
-                                            color = KrasRedBright,
+                                            color = LuxuryGold,
                                             strokeWidth = 2.dp,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -763,8 +765,8 @@ class MainActivity : ComponentActivity() {
                                         .statusBarsPadding()
                                         .padding(top = 10.dp, start = 16.dp, end = 16.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xF0200808))
-                                        .border(1.dp, KrasRed.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                        .background(Color(0xF01C1606))
+                                        .border(1.dp, LuxuryGold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
                                     Row(
@@ -779,7 +781,7 @@ class MainActivity : ComponentActivity() {
                                             Icon(
                                                 imageVector = Icons.Default.Warning,
                                                 contentDescription = "Error",
-                                                tint = KrasRedBright,
+                                                tint = LuxuryGold,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -796,9 +798,13 @@ class MainActivity : ComponentActivity() {
                                                 viewModel.clearErrorMessage()
                                                 viewModel.refreshContent()
                                             },
-                                            colors = ButtonDefaults.textButtonColors(contentColor = KrasRedBright)
+                                            colors = ButtonDefaults.textButtonColors(contentColor = LuxuryGold)
                                         ) {
-                                            Text("Retry", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text(
+                                                if (isArabic) "إعادة المحاولة" else "Retry",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp
+                                            )
                                         }
                                     }
                                 }
@@ -807,7 +813,7 @@ class MainActivity : ComponentActivity() {
                     }
                     }
 
-                    // Netflix-Style Movie Details Screen Overlay (works across Home, Search, Movies, Favorites & Recommendations)
+                    // Movie Details Screen Overlay (works across Home, Search, Movies, Favorites & Recommendations)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = !isSplashActive && selectedMovieForDetails != null && nowPlayingItem == null,
                         enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
@@ -824,6 +830,13 @@ class MainActivity : ComponentActivity() {
                                 onPlayMovie = { movieToPlay ->
                                     viewModel.dismissMovieDetails()
                                     viewModel.startPlayback(movieToPlay)
+                                },
+                                onPlayFromBeginning = { movieToPlay ->
+                                    viewModel.dismissMovieDetails()
+                                    viewModel.startPlayback(movieToPlay, startFromBeginning = true)
+                                },
+                                onDownloadMovie = { movieToDownload ->
+                                    viewModel.downloadItem(movieToDownload)
                                 },
                                 onMovieClick = { nextMovie ->
                                     viewModel.showMediaDetails(nextMovie)
@@ -848,7 +861,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Netflix-Style Series Details Screen Overlay (works across Home, Search, Series, Favorites & Recommendations)
+                    // Series Details Screen Overlay (works across Home, Search, Series, Favorites & Recommendations)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = !isSplashActive && selectedSeriesForDetails != null && nowPlayingItem == null,
                         enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
@@ -866,6 +879,10 @@ class MainActivity : ComponentActivity() {
                                 onPlayEpisode = { seriesItem, episode ->
                                     viewModel.dismissSeriesDetails()
                                     viewModel.startPlayback(seriesItem, episode)
+                                },
+                                onPlayEpisodeFromBeginning = { seriesItem, episode ->
+                                    viewModel.dismissSeriesDetails()
+                                    viewModel.startPlayback(seriesItem, episode, startFromBeginning = true)
                                 },
                                 onDownloadEpisode = { seriesItem, episode ->
                                     viewModel.downloadItem(

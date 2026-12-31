@@ -263,7 +263,7 @@ data class UserSettings(
     val defaultQuality: String = "Auto", // Auto, 4K, 1080p, 720p
     val bufferSize: String = "Large", // Standard (15s), Large (30s), Aggressive (60s)
     val defaultAspectRatio: AspectRatioMode = AspectRatioMode.FIT,
-    val language: String = "English", // English, Arabic
+    val language: String = "Arabic", // Arabic, English
     val parentalPin: String = "",
     val parentalEnabled: Boolean = false,
     val playIntroSound: Boolean = true,

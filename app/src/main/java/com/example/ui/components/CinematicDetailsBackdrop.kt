@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.api.TmdbMetadataMatcher
-import com.example.ui.theme.CinemaBlack
-import com.example.ui.theme.KrasRedDark
+import com.example.ui.theme.OledBlack
 
 /**
  * Hero backdrop component for Movie & TV Series Details screens.
@@ -64,9 +63,9 @@ fun CinematicDetailsBackdrop(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        KrasRedDark.copy(alpha = 0.28f),
-                        Color(0xFF141118),
-                        CinemaBlack
+                        Color(0xFF16140E),
+                        Color(0xFF0A0A0C),
+                        OledBlack
                     )
                 )
             )
@@ -90,18 +89,18 @@ fun CinematicDetailsBackdrop(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.18f
-                        scaleY = 1.18f
-                        alpha = 0.72f
+                        scaleX = 1.15f
+                        scaleY = 1.15f
+                        alpha = 0.85f
                     }
-                    .blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                    .blur(radius = 12.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
             } else {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.15f
-                        scaleY = 1.15f
-                        alpha = 0.45f
+                        scaleX = 1.12f
+                        scaleY = 1.12f
+                        alpha = 0.65f
                     }
             }
             AsyncImage(
@@ -114,26 +113,25 @@ fun CinematicDetailsBackdrop(
                 onError = { posterFallbackFailed = true },
                 modifier = blurModifier.testTag("details_blurred_poster_backdrop")
             )
-            // Extra atmospheric dim over blurred poster for crisp contrast
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f))
+                    .background(Color.Black.copy(alpha = 0.22f))
             )
         }
 
-        // Top subtle vignette for back / action button legibility
+        // Smooth cinema vignette seamlessly dissolving into pure #000000 OLED black
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color.Black.copy(alpha = 0.65f),
-                            0.24f to Color.Transparent,
-                            0.55f to CinemaBlack.copy(alpha = 0.45f),
-                            0.85f to CinemaBlack.copy(alpha = 0.90f),
-                            1.0f to CinemaBlack
+                            0.0f to Color.Black.copy(alpha = 0.52f),
+                            0.22f to Color.Transparent,
+                            0.50f to OledBlack.copy(alpha = 0.42f),
+                            0.78f to OledBlack.copy(alpha = 0.88f),
+                            1.0f to OledBlack
                         )
                     )
                 )

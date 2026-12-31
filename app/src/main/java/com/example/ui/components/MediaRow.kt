@@ -5,17 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -24,9 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.CardStyle
 import com.example.data.model.MediaItem
 import com.example.data.model.WatchProgress
-import com.example.ui.theme.KrasRed
+import com.example.ui.theme.LuxuryGold
+import com.example.ui.theme.LuxuryGoldBadgeBg
 import com.example.ui.theme.OutfitFontFamily
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun MediaRow(
@@ -45,55 +44,43 @@ fun MediaRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
+            .padding(vertical = 12.dp)
             .testTag("media_row_${title.lowercase().replace(" ", "_")}")
     ) {
-        // Section Header with Vertical Accent Pill
+        // Clean Section Header matching reference ("متابعة المشاهدة  (2)")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 18.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(3.5.dp)
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    KrasRed.copy(alpha = 0.45f)
-                                )
-                            )
-                        )
-                )
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .sizeIn(minWidth = 28.dp, minHeight = 28.dp)
+                        .clip(CircleShape)
+                        .background(LuxuryGoldBadgeBg)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "${items.size}",
-                        color = TextSecondary,
-                        fontSize = 11.sp,
+                        color = LuxuryGold,
+                        fontSize = 13.sp,
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -108,7 +95,7 @@ fun MediaRow(
                 ) {
                     Text(
                         text = "Explore",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = LuxuryGold,
                         fontSize = 12.sp,
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
@@ -116,19 +103,19 @@ fun MediaRow(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = "See All",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = LuxuryGold,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Horizontal scrolling row
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(items, key = { it.id }) { item ->
                 val fav = isFavorite?.invoke(item.id) ?: false

@@ -110,154 +110,158 @@ private fun PosterCard(
     modifier: Modifier = Modifier
 ) {
     val effectiveQuality = resolveItemQuality(item)
-    Box(
+    Column(
         modifier = modifier
-            .width(135.dp)
-            .height(205.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CinemaCard)
-            .cardGlassRim(14.dp)
+            .width(136.dp)
             .liquidPressClickable(onClick = onClick)
             .testTag("media_card_${item.id}")
     ) {
-        // Poster Image
-        val imageUrl = item.streamIcon.ifBlank { item.backdrop }.takeIf { it.isNotBlank() }
-        if (imageUrl != null) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = item.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(198.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(OledSurface)
+                .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+        ) {
+            val imageUrl = item.streamIcon.ifBlank { item.backdrop }.takeIf { it.isNotBlank() }
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(OledSurfaceElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = item.name.firstOrNull()?.uppercase() ?: "K",
+                        color = LuxuryGold,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            // Subtle top-bottom vignette for crisp badges
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CinemaCardElevated),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = item.name.firstOrNull()?.uppercase() ?: "K",
-                    color = KrasRedBright,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        // Gradient scrim at bottom for text readability
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.85f),
-                            Color.Black
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.35f),
+                                0.28f to Color.Transparent,
+                                0.78f to Color.Transparent,
+                                1.0f to Color.Black.copy(alpha = 0.65f)
+                            )
                         )
                     )
-                )
-        )
+            )
 
-        // Badges overlay (Top)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Resolution badge (empty Box preserves SpaceBetween layout if no badge is known)
-            Box(modifier = Modifier.weight(1f, fill = false)) {
-                ResolutionBadge(
-                    resolution = effectiveQuality,
-                    isLive = item.type == MediaType.LIVE,
-                    maxExtraTags = 1
-                )
+            // Top Badges Row (Resolution / Rating + Favorite Star)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    ResolutionBadge(
+                        resolution = effectiveQuality,
+                        isLive = item.type == MediaType.LIVE,
+                        maxExtraTags = 0
+                    )
+                }
+
+                if (onToggleFavorite != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .clickable(onClick = onToggleFavorite),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            tint = if (isFavorite) LuxuryGold else Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
             }
 
-            // Favorite toggle
-            if (onToggleFavorite != null) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                        .clickable(onClick = onToggleFavorite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) KrasRed else Color.White,
-                        modifier = Modifier.size(16.dp)
+            // Bottom gold rating chip & gold progress bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomStart)
+            ) {
+                if (item.rating > 0.0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 7.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.68f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Rating",
+                            tint = LuxuryGold,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = String.format("%.1f", item.rating),
+                            color = LuxuryGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (watchProgress != null && watchProgress.progressFraction > 0f) {
+                    LinearProgressIndicator(
+                        progress = { watchProgress.progressFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.5.dp),
+                        color = LuxuryGold,
+                        trackColor = Color.White.copy(alpha = 0.22f)
                     )
                 }
             }
         }
 
-        // Details overlay (Bottom)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomStart)
-                .padding(8.dp)
-        ) {
+        Spacer(modifier = Modifier.height(7.dp))
+
+        Text(
+            text = item.name,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        if (item.year.isNotEmpty() && item.year != "LIVE") {
             Text(
-                text = item.name,
-                color = Color.White,
-                fontSize = 12.sp,
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = item.year,
+                color = TextMuted,
+                fontSize = 11.sp,
+                maxLines = 1
             )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (item.rating > 0.0) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = "Rating",
-                        tint = RatingYellow,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = String.format("%.1f", item.rating),
-                        color = RatingYellow,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                if (item.year.isNotEmpty()) {
-                    Text(
-                        text = if (item.rating > 0.0) "• ${item.year}" else item.year,
-                        color = TextSecondary,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-
-            // Progress bar if watching
-            if (watchProgress != null && watchProgress.progressFraction > 0f) {
-                Spacer(modifier = Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    progress = { watchProgress.progressFraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = KrasRed,
-                    trackColor = Color.White.copy(alpha = 0.2f)
-                )
-            }
         }
     }
 }
@@ -271,147 +275,76 @@ private fun WideCard(
     watchProgress: WatchProgress?,
     modifier: Modifier = Modifier
 ) {
-    val effectiveQuality = resolveItemQuality(item)
-    Box(
+    Column(
         modifier = modifier
-            .width(230.dp)
-            .height(140.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CinemaCard)
-            .cardGlassRim(14.dp)
+            .width(244.dp)
             .liquidPressClickable(onClick = onClick)
             .testTag("media_card_wide_${item.id}")
     ) {
-        val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
-        if (imageUrl != null) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = item.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(CinemaCardElevated),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = item.name.firstOrNull()?.uppercase() ?: "K",
-                    color = KrasRedBright,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
+        // Clean full-bleed rounded 16:9 thumbnail matching Screenshot #1 ("Other Mommy FHD" / "GOBX MBC 1 FHD")
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.7f),
-                            Color.Black.copy(alpha = 0.95f)
-                        )
-                    )
-                )
-        )
-
-        // Top Badges
-        Row(
-            modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .height(140.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(OledSurface)
+                .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
         ) {
-            Box(modifier = Modifier.weight(1f, fill = false)) {
-                ResolutionBadge(
-                    resolution = effectiveQuality,
-                    isLive = item.type == MediaType.LIVE
+            val imageUrl = item.backdrop.ifBlank { item.streamIcon }.takeIf { it.isNotBlank() }
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-
-            if (onToggleFavorite != null) {
+            } else {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                        .clickable(onClick = onToggleFavorite),
+                        .fillMaxSize()
+                        .background(OledSurfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) KrasRed else Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-
-        // Bottom info
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomStart)
-                .padding(10.dp)
-        ) {
-            Text(
-                text = item.name,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (item.categoryName.isNotEmpty()) {
                     Text(
-                        text = item.categoryName,
-                        color = TextSecondary,
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
-                }
-                if (item.year.isNotEmpty() && item.year != "LIVE") {
-                    Text(
-                        text = item.year,
-                        color = TextSecondary,
-                        fontSize = 10.sp
-                    )
-                }
-                if (item.rating > 0.0) {
-                    Text(
-                        text = "★ ${String.format("%.1f", item.rating)}",
-                        color = RatingYellow,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        text = item.name.firstOrNull()?.uppercase() ?: "K",
+                        color = LuxuryGold,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
 
+            // Gold progress bar flush along bottom edge of thumbnail (exact match to screenshot)
             if (watchProgress != null && watchProgress.progressFraction > 0f) {
-                Spacer(modifier = Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    progress = { watchProgress.progressFraction },
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = KrasRed,
-                    trackColor = Color.White.copy(alpha = 0.2f)
-                )
+                        .height(4.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(watchProgress.progressFraction.coerceIn(0.03f, 1f))
+                            .background(LuxuryGold)
+                    )
+                }
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Crisp Bold White Title neatly below the card
+        Text(
+            text = item.name,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

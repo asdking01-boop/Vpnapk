@@ -38,13 +38,11 @@ import com.example.data.model.MediaItem
 import com.example.data.model.WatchProgress
 import com.example.ui.components.HeroBannerCarousel
 import com.example.ui.components.HeroBannerSkeleton
-import com.example.ui.components.LiquidGlassChip
 import com.example.ui.components.LocalPreferArabicMetadata
 import com.example.ui.components.MediaRow
 import com.example.ui.components.MediaRowSkeleton
 import com.example.ui.components.ResolutionBadge
 import com.example.ui.components.liquidGlassPanel
-import com.example.ui.premium.CinematicScreenBackdrop
 import com.example.ui.theme.*
 
 @Composable
@@ -64,16 +62,14 @@ fun HomeScreen(
     cardStyle: CardStyle,
     modifier: Modifier = Modifier,
     favorites: List<FavoriteItem> = emptyList(),
-    onEnsureLocalizedMetadata: (MediaItem) -> Unit = {}
+    onEnsureLocalizedMetadata: (MediaItem) -> Unit = {},
+    isArabic: Boolean = true
 ) {
     val preferArabicMetadata = LocalPreferArabicMetadata.current
-    var selectedQuickFilter by remember { mutableStateOf("All") }
     var showHeroInfoDialog by remember { mutableStateOf<MediaItem?>(null) }
 
-    val quickFilters = listOf("All", "Movies", "TV Series", "Live TV", "4K UHD", "Top Rated", "Favorites")
     val listState = rememberLazyListState()
 
-    // Parallax offset derived from first item scroll offset (GPU friendly)
     val heroParallaxOffset by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex == 0) {
@@ -84,9 +80,18 @@ fun HomeScreen(
         }
     }
 
-    // Featured hero showcase candidates (top movies + series)
+    // Featured hero showcase candidates (mix of series + movies, up to 10 slides matching screenshot dots)
     val heroCandidates = remember(movies, series, liveStreams) {
-        (movies.take(5) + series.take(3)).ifEmpty { liveStreams.take(3) }
+        val mixed = buildList {
+            val sList = series.take(5)
+            val mList = movies.take(5)
+            val maxLen = maxOf(sList.size, mList.size)
+            for (i in 0 until maxLen) {
+                sList.getOrNull(i)?.let { add(it) }
+                mList.getOrNull(i)?.let { add(it) }
+            }
+        }.distinctBy { it.id }
+        mixed.ifEmpty { liveStreams.take(5) }
     }
     var currentHeroIndex by remember { mutableIntStateOf(0) }
 
@@ -97,7 +102,7 @@ fun HomeScreen(
         ]
     }
 
-    // Lightweight on-demand localization for the active Hero Banner item (no IPTV sync triggered)
+    // Lightweight on-demand localization for the active Hero Banner item
     LaunchedEffect(featuredItem?.id, preferArabicMetadata) {
         featuredItem?.let(onEnsureLocalizedMetadata)
     }
@@ -108,7 +113,6 @@ fun HomeScreen(
             .filter { it.type != com.example.data.model.MediaType.LIVE && it.durationMs > 0L && it.progressFraction < 0.96f }
             .mapNotNull { progress ->
                 playableById[progress.mediaId] ?: run {
-                    // Preserve watch history items that aren't in the first paginated page
                     if (progress.streamUrl.isNotBlank() || progress.type == com.example.data.model.MediaType.SERIES) {
                         val parsedStreamId = progress.mediaId.substringAfterLast('_').toIntOrNull() ?: 0
                         MediaItem(
@@ -159,30 +163,19 @@ fun HomeScreen(
             q.contains("4K", ignoreCase = true) ||
                 q.contains("8K", ignoreCase = true) ||
                 it.categoryName.contains("4K", ignoreCase = true)
-        }.ifEmpty { movies.take(6) }
+        }.ifEmpty { movies.take(8) }
     }
 
     val topRatedMovies = remember(movies) {
-        movies.sortedByDescending { it.rating }.take(10)
-    }
-
-    val ambientPosterUrl = remember(featuredItem) {
-        featuredItem?.backdrop?.ifBlank { featuredItem.streamIcon }
+        movies.sortedByDescending { it.rating }.take(12)
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(OledBlack)
             .testTag("home_screen")
     ) {
-        // Dynamic Cinematic Background in Premium 2.0 (falls back identically to Classic Original backdrop)
-        CinematicScreenBackdrop(
-            imageUrl = ambientPosterUrl,
-            scrollOffsetPx = heroParallaxOffset,
-            ambientAlpha = 0.34f
-        )
-
         if (isLoading && movies.isEmpty() && series.isEmpty() && liveStreams.isEmpty()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -194,17 +187,16 @@ fun HomeScreen(
                         onAccountClick = onAccountClick
                     )
                 }
-                item { MediaRowSkeleton(title = "Trending Blockbusters", cardStyle = cardStyle) }
-                item { MediaRowSkeleton(title = "Live TV Channels Now", cardStyle = CardStyle.WIDE) }
-                item { MediaRowSkeleton(title = "4K Ultra HD & Dolby Atmos", cardStyle = CardStyle.BILLBOARD) }
+                item { MediaRowSkeleton(title = if (isArabic) "متابعة المشاهدة" else "Continue Watching", cardStyle = CardStyle.WIDE) }
+                item { MediaRowSkeleton(title = if (isArabic) "أحدث الأفلام" else "Trending Movies", cardStyle = cardStyle) }
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 110.dp)
+                contentPadding = PaddingValues(bottom = 104.dp)
             ) {
-                // 1. Full-Screen Cinematic Hero Banner Carousel with Touch Swipe, Infinite Loop, Ken Burns & Parallax
+                // 1. Clean Top Header + Inset Luxury Gold Hero Card Carousel + Gold Capsule Dots
                 item(key = "hero_section") {
                     if (heroCandidates.isNotEmpty()) {
                         HeroBannerCarousel(
@@ -217,72 +209,19 @@ fun HomeScreen(
                             onToggleFavorite = { item -> onToggleFavorite(item) },
                             onSearchClick = onSearchClick,
                             onAccountClick = onAccountClick,
-                            scrollOffset = heroParallaxOffset
+                            scrollOffset = heroParallaxOffset,
+                            isArabic = isArabic,
+                            onRefreshClick = onRefreshClick,
+                            isRefreshing = isRefreshing
                         )
                     }
                 }
 
-                // 2. Quick Filter Chips + Refresh Button inside Frosted Liquid Glass Strip
-                item(key = "quick_filters") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LazyRow(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(quickFilters, key = { it }) { filter ->
-                                val isSelected = filter == selectedQuickFilter
-                                LiquidGlassChip(
-                                    text = filter,
-                                    isSelected = isSelected,
-                                    onClick = { selectedQuickFilter = filter },
-                                    activeColor = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        // Sync / Refresh Catalog Button
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 16.dp)
-                                .size(36.dp)
-                                .liquidGlassPanel(
-                                    cornerRadius = 18.dp,
-                                    surfaceAlpha = 0.65f,
-                                    borderAlpha = 0.5f
-                                )
-                                .clickable(onClick = onRefreshClick)
-                                .testTag("home_refresh_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isRefreshing) {
-                                CircularProgressIndicator(
-                                    color = KrasRedBright,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh Catalog",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3. Continue Watching Row
-                if (continueWatchingItems.isNotEmpty() && selectedQuickFilter == "All") {
+                // 2. Continue Watching Row ("متابعة المشاهدة" — Wide cards with gold bottom progress bar)
+                if (continueWatchingItems.isNotEmpty()) {
                     item(key = "row_continue_watching") {
                         MediaRow(
-                            title = "Continue Watching",
+                            title = if (isArabic) "متابعة المشاهدة" else "Continue Watching",
                             items = continueWatchingItems,
                             onItemClick = onMediaClick,
                             cardStyle = CardStyle.WIDE,
@@ -293,11 +232,11 @@ fun HomeScreen(
                     }
                 }
 
-                // 4. Favorites Row
-                if (favoriteItems.isNotEmpty() && (selectedQuickFilter == "All" || selectedQuickFilter == "Favorites")) {
+                // 3. Favorites / My List Row
+                if (favoriteItems.isNotEmpty()) {
                     item(key = "row_favorites") {
                         MediaRow(
-                            title = "My List & Favorites",
+                            title = if (isArabic) "قائمتي والمفضلة" else "My List & Favorites",
                             items = favoriteItems,
                             onItemClick = onMediaClick,
                             cardStyle = cardStyle,
@@ -308,11 +247,11 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Live TV Highlights
-                if (selectedQuickFilter == "All" || selectedQuickFilter == "Live TV") {
+                // 4. Live TV Highlights (Wide clean cards matching screenshot)
+                if (liveStreams.isNotEmpty()) {
                     item(key = "row_live_tv") {
                         MediaRow(
-                            title = "Live TV Channels Now",
+                            title = if (isArabic) "القنوات المباشرة" else "Live TV Now",
                             items = liveStreams.take(15),
                             onItemClick = onMediaClick,
                             cardStyle = CardStyle.WIDE,
@@ -322,27 +261,12 @@ fun HomeScreen(
                     }
                 }
 
-                // 6. 4K UHD Cinema Showcase
-                if (selectedQuickFilter == "All" || selectedQuickFilter == "4K UHD" || selectedQuickFilter == "Movies") {
-                    item(key = "row_4k_uhd") {
-                        MediaRow(
-                            title = "4K Ultra HD & Dolby Atmos",
-                            items = fourKMovies,
-                            onItemClick = onMediaClick,
-                            cardStyle = CardStyle.BILLBOARD,
-                            isFavorite = isFavorite,
-                            onToggleFavorite = onToggleFavorite,
-                            watchHistory = watchHistory
-                        )
-                    }
-                }
-
-                // 7. Trending Movies
-                if (selectedQuickFilter == "All" || selectedQuickFilter == "Movies") {
+                // 5. Latest / Trending Movies
+                if (movies.isNotEmpty()) {
                     item(key = "row_trending_movies") {
                         MediaRow(
-                            title = "Trending Blockbusters",
-                            items = movies,
+                            title = if (isArabic) "أحدث الأفلام" else "Trending Movies",
+                            items = movies.take(20),
                             onItemClick = onMediaClick,
                             cardStyle = cardStyle,
                             isFavorite = isFavorite,
@@ -352,31 +276,47 @@ fun HomeScreen(
                     }
                 }
 
-                // 8. Top Rated IMDb
-                if (selectedQuickFilter == "All" || selectedQuickFilter == "Top Rated" || selectedQuickFilter == "Movies") {
+                // 6. Binge-Worthy TV Series
+                if (series.isNotEmpty()) {
+                    item(key = "row_series") {
+                        MediaRow(
+                            title = if (isArabic) "مسلسلات مختارة" else "Featured Series",
+                            items = series.take(20),
+                            onItemClick = onMediaClick,
+                            cardStyle = cardStyle,
+                            isFavorite = isFavorite,
+                            onToggleFavorite = onToggleFavorite,
+                            watchHistory = watchHistory
+                        )
+                    }
+                }
+
+                // 7. 4K Ultra HD Showcase
+                if (fourKMovies.isNotEmpty()) {
+                    item(key = "row_4k_uhd") {
+                        MediaRow(
+                            title = if (isArabic) "أفلام 4K فائقة الدقة" else "4K Ultra HD",
+                            items = fourKMovies.take(12),
+                            onItemClick = onMediaClick,
+                            cardStyle = CardStyle.WIDE,
+                            isFavorite = isFavorite,
+                            onToggleFavorite = onToggleFavorite,
+                            watchHistory = watchHistory
+                        )
+                    }
+                }
+
+                // 8. Top Rated
+                if (topRatedMovies.isNotEmpty()) {
                     item(key = "row_top_rated") {
                         MediaRow(
-                            title = "Critically Acclaimed (IMDb 8.0+)",
+                            title = if (isArabic) "الأعلى تقييماً" else "Top Rated",
                             items = topRatedMovies,
                             onItemClick = onMediaClick,
                             cardStyle = cardStyle,
                             isFavorite = isFavorite,
                             onToggleFavorite = onToggleFavorite,
                             watchHistory = watchHistory
-                        )
-                    }
-                }
-
-                // 9. Binge-Worthy TV Series
-                if (selectedQuickFilter == "All" || selectedQuickFilter == "TV Series") {
-                    item(key = "row_series") {
-                        MediaRow(
-                            title = "Binge-Worthy Series",
-                            items = series,
-                            onItemClick = onMediaClick,
-                            cardStyle = cardStyle,
-                            isFavorite = isFavorite,
-                            onToggleFavorite = onToggleFavorite
                         )
                     }
                 }

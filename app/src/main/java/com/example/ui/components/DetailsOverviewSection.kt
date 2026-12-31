@@ -3,11 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,10 +21,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.api.TmdbMetadataMatcher
-import com.example.ui.theme.KrasRedBright
+import com.example.ui.theme.LuxuryGold
+import com.example.ui.theme.LuxuryGoldText
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextSecondary
 
 /**
  * Reusable Overview section for Movie and TV Series Details screens.
@@ -68,13 +64,13 @@ fun DetailsOverviewSection(
     ) {
         Text(
             text = sectionTitle,
-            color = Color.White,
-            fontSize = 16.sp,
+            color = com.example.ui.theme.LuxuryGoldText,
+            fontSize = 15.sp,
             fontFamily = OutfitFontFamily,
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         when {
             verifiedPlot.isNotEmpty() -> {
@@ -84,9 +80,9 @@ fun DetailsOverviewSection(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = verifiedPlot,
-                            color = TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
+                            color = Color(0xFFD2D4DB),
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp,
                             maxLines = if (isExpanded) Int.MAX_VALUE else collapsedMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Start,
@@ -103,36 +99,28 @@ fun DetailsOverviewSection(
                                 .testTag("overview_text")
                         )
 
-                        val showReadMoreToggle = hasOverflow || isExpanded || verifiedPlot.length > 260
+                        val showReadMoreToggle = hasOverflow || isExpanded || verifiedPlot.length > 220
                         if (showReadMoreToggle) {
                             Row(
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .align(Alignment.End)
+                                    .defaultMinSize(minHeight = 40.dp)
                                     .clickable { isExpanded = !isExpanded }
-                                    .padding(vertical = 4.dp)
+                                    .padding(top = 6.dp, bottom = 4.dp)
                                     .testTag("overview_read_more_button"),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = if (isExpanded) {
-                                        if (isArabic || plotIsArabic) "عرض أقل" else "Read Less"
+                                        if (isArabic) "عرض أقل" else "Show less"
                                     } else {
-                                        if (isArabic || plotIsArabic) "عرض المزيد" else "Read More"
+                                        if (isArabic) "عرض المزيد" else "Show more"
                                     },
-                                    color = KrasRedBright,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (isExpanded) {
-                                        if (isArabic || plotIsArabic) "عرض أقل" else "Read Less"
-                                    } else {
-                                        if (isArabic || plotIsArabic) "عرض المزيد" else "Read More"
-                                    },
-                                    tint = KrasRedBright,
-                                    modifier = Modifier.size(18.dp)
+                                    color = com.example.ui.theme.LuxuryGold,
+                                    fontSize = 14.sp,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -149,7 +137,7 @@ fun DetailsOverviewSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(
-                        color = KrasRedBright,
+                        color = com.example.ui.theme.LuxuryGold,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(16.dp)
                     )

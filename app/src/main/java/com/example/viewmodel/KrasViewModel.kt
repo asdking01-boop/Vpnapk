@@ -3326,7 +3326,11 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Playback Control (Movies & Series Unified Fullscreen Player) ---
-    fun startPlayback(mediaItem: MediaItem, episode: Episode? = null) {
+    fun startPlayback(
+        mediaItem: MediaItem,
+        episode: Episode? = null,
+        startFromBeginning: Boolean = false
+    ) {
         _isLiveMiniPlayerActive.value = false
         if (mediaItem.type == MediaType.LIVE && episode == null) {
             _activeLiveChannel.value = mediaItem
@@ -3360,8 +3364,12 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val urlToPlay = (episode?.streamUrl?.takeIf { it.isNotBlank() } ?: mediaItem.streamUrl).trim()
-        val previousProgress = _watchHistory.value.find { it.mediaId == (episode?.id ?: mediaItem.id) }
-        val startPos = previousProgress?.positionMs ?: 0L
+        val previousProgress = if (startFromBeginning) {
+            null
+        } else {
+            _watchHistory.value.find { it.mediaId == (episode?.id ?: mediaItem.id) }
+        }
+        val startPos = if (startFromBeginning) 0L else (previousProgress?.positionMs ?: 0L)
 
         if (urlToPlay.isNotBlank()) {
             playerWrapper.play(urlToPlay, startPos, metadata = buildMetadataFor(episode))
