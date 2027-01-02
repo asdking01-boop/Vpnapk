@@ -522,12 +522,148 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. DISPLAY & LANGUAGE (App language, Movie info language, Card layout, Intro sound)
+            // 4. DISPLAY & LANGUAGE (App Color Theme, App language, Movie info language, Card layout, Intro sound)
             item(key = "display_language_section") {
                 MoreSettingsSectionCard(
                     title = if (isArabic) "العرض واللغة" else "Display & Language",
-                    icon = Icons.Default.Language
+                    icon = Icons.Default.Palette
                 ) {
+                    // Live App Color Theme Picker (instant app-wide accent switch)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (isArabic) "لون التطبيق" else "App Color Theme",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        // Featured Top Row: Luxury Gold & Cinema Red (#E50914)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                KrasAccentPalettes.LuxuryGoldPalette,
+                                KrasAccentPalettes.CinemaRedPalette
+                            ).forEach { palette ->
+                                val isSelected = userSettings.accentColorIndex == palette.index
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isSelected) palette.badgeBg else OledSurfaceElevated)
+                                        .border(
+                                            width = if (isSelected) 1.4.dp else 0.8.dp,
+                                            color = if (isSelected) palette.accent else OledHairline,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable {
+                                            KrasThemePaletteState.selectByIndex(palette.index)
+                                            onUpdateSettings(userSettings.copy(accentColorIndex = palette.index))
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 11.dp)
+                                        .testTag("theme_color_${palette.index}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.accent)
+                                            .border(
+                                                width = if (isSelected) 1.5.dp else 0.dp,
+                                                color = if (isSelected) Color.White else Color.Transparent,
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = palette.onAccent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (isArabic) palette.nameAr else palette.nameEn,
+                                        color = if (isSelected) Color.White else TextSecondary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        // Secondary Curated Row: Crimson Velvet, Electric Cyan, Royal Violet
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                KrasAccentPalettes.CrimsonVelvetPalette,
+                                KrasAccentPalettes.ElectricCyanPalette,
+                                KrasAccentPalettes.RoyalVioletPalette
+                            ).forEach { palette ->
+                                val isSelected = userSettings.accentColorIndex == palette.index
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) palette.badgeBg else OledSurfaceElevated)
+                                        .border(
+                                            width = if (isSelected) 1.3.dp else 0.8.dp,
+                                            color = if (isSelected) palette.accent else OledHairline,
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable {
+                                            KrasThemePaletteState.selectByIndex(palette.index)
+                                            onUpdateSettings(userSettings.copy(accentColorIndex = palette.index))
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 9.dp)
+                                        .testTag("theme_color_${palette.index}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.accent),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = palette.onAccent,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = when (palette.index) {
+                                            2 -> if (isArabic) "ياقوتي" else "Crimson"
+                                            3 -> if (isArabic) "سماوي" else "Cyan"
+                                            else -> if (isArabic) "بنفسجي" else "Violet"
+                                        },
+                                        color = if (isSelected) Color.White else TextSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = OledHairline)
+
                     // App Interface Language
                     MoreSegmentedSettingRow(
                         label = if (isArabic) "لغة التطبيق" else "App Language",

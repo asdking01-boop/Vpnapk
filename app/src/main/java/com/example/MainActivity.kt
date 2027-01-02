@@ -119,15 +119,8 @@ class MainActivity : ComponentActivity() {
                 configurePreferredRefreshRate(preferHighRefreshRate = !premiumExperience.batterySavingActive)
             }
 
-            val accentColor = remember(userSettings.accentColorIndex) {
-                when (userSettings.accentColorIndex) {
-                    1 -> AccentCyan
-                    2 -> KrasRed
-                    3 -> AccentEmerald
-                    4 -> AccentPurple
-                    else -> LuxuryGold
-                }
-            }
+            KrasThemePaletteState.selectByIndex(userSettings.accentColorIndex)
+            val activePalette = KrasThemePaletteState.current
 
             val preferArabicMetadata = remember(userSettings.tmdbMetadataLanguage, userSettings.language) {
                 userSettings.resolvePreferArabicMetadata()
@@ -139,7 +132,8 @@ class MainActivity : ComponentActivity() {
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
             KrasTvTheme(
-                accentColor = accentColor,
+                accentColorIndex = userSettings.accentColorIndex,
+                accentColor = activePalette.accent,
                 isPremiumStyle = premiumExperience.isPremiumStyle,
                 premiumTheme = userSettings.premiumTheme
             ) {

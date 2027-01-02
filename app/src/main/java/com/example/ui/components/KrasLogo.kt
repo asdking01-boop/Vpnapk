@@ -148,42 +148,127 @@ fun KrasLogo(
 }
 
 /**
- * Renders the vector drawable "ic_kras_k" via Android Native VectorDrawable.
- * Automatically fits the K glyph (viewport X: 34.5..73.5, Y: 18..90) to the canvas bounds
- * so there is zero clipping or empty padding around the letter, aligning seamlessly with "RAS TV".
+ * Renders the canonical folded-ribbon 'K' dynamically using the active KRAS TV color theme
+ * (Luxury Gold, Cinema Red, Crimson Velvet, Electric Cyan, or Royal Violet), matching
+ * the exact geometry of ic_kras_k.xml (X: 34.5..73.5, Y: 18..90) with zero clipping.
  */
 @Composable
 fun SharedGlassK(
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val kDrawable = remember(context) {
-        ContextCompat.getDrawable(context, R.drawable.ic_kras_k)
-    }
+    val palette = com.example.ui.theme.KrasThemePaletteState.current
 
     Canvas(modifier = modifier) {
-        kDrawable?.let { drawable ->
-            val glyphLeft = 34.5f
-            val glyphTop = 18f
-            val glyphWidth = 39f
-            val glyphHeight = 72f
+        val w = size.width
+        val h = size.height
+        // Map ic_kras_k.xml glyph viewport (X: 34.5..73.5 -> 39, Y: 18..90 -> 72) cleanly to bounds
+        fun x(v: Float) = w * ((v - 34.5f) / 39f)
+        fun y(v: Float) = h * ((v - 18f) / 72f)
+        fun pt(vx: Float, vy: Float) = Offset(x(vx), y(vy))
 
-            val scaleX = size.width / glyphWidth
-            val scaleY = size.height / glyphHeight
-            val scale = minOf(scaleX, scaleY)
-
-            val drawnW = 108f * scale
-            val drawnH = 108f * scale
-            val offsetX = (size.width - glyphWidth * scale) / 2f - glyphLeft * scale
-            val offsetY = (size.height - glyphHeight * scale) / 2f - glyphTop * scale
-
-            drawable.setBounds(0, 0, drawnW.toInt(), drawnH.toInt())
-            drawIntoCanvas { canvas ->
-                canvas.save()
-                canvas.translate(offsetX, offsetY)
-                drawable.draw(canvas.nativeCanvas)
-                canvas.restore()
-            }
+        // 1. Lower-right diagonal leg
+        val lowerLeg = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(47.8f), y(50.5f))
+            lineTo(x(57.4f), y(47.0f))
+            lineTo(x(73.5f), y(90.0f))
+            quadraticTo(x(66.1f), y(88.6f), x(59.2f), y(89.0f))
+            lineTo(x(47.2f), y(59.5f))
+            close()
         }
+        drawPath(
+            path = lowerLeg,
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to palette.logoLegDark,
+                    0.24f to palette.logoLegMid,
+                    0.52f to palette.accent,
+                    1.00f to palette.logoBright
+                ),
+                start = pt(52.0f, 48.5f),
+                end = pt(67.8f, 89.8f)
+            )
+        )
+
+        // 2. Upper-right diagonal ribbon
+        val upperRibbon = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(59.4f), y(18.0f))
+            lineTo(x(73.5f), y(18.0f))
+            lineTo(x(48.2f), y(67.5f))
+            lineTo(x(48.2f), y(44.8f))
+            close()
+        }
+        drawPath(
+            path = upperRibbon,
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to palette.logoLegMid,
+                    0.20f to palette.accentDeep,
+                    0.48f to palette.logoMid,
+                    1.00f to palette.logoBright
+                ),
+                start = pt(48.2f, 67.5f),
+                end = pt(72.0f, 18.0f)
+            )
+        )
+
+        // Fold crease shadow inside upper ribbon
+        val foldCrease = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(48.2f), y(44.8f))
+            lineTo(x(55.0f), y(31.2f))
+            lineTo(x(55.0f), y(54.0f))
+            lineTo(x(48.2f), y(67.5f))
+            close()
+        }
+        drawPath(
+            path = foldCrease,
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to palette.logoCreaseDark,
+                    0.55f to palette.logoCreaseMid,
+                    1.00f to Color.Transparent
+                ),
+                start = pt(48.2f, 56.0f),
+                end = pt(55.0f, 51.6f)
+            )
+        )
+
+        // 3. Left vertical pillar
+        val leftPillar = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(34.5f), y(18.0f))
+            lineTo(x(48.2f), y(18.0f))
+            lineTo(x(48.2f), y(89.0f))
+            quadraticTo(x(41.3f), y(88.6f), x(34.5f), y(90.0f))
+            close()
+        }
+        drawPath(
+            path = leftPillar,
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to palette.logoBright,
+                    0.52f to palette.logoMid,
+                    0.86f to palette.accent,
+                    1.00f to palette.logoDeep
+                ),
+                start = pt(34.5f, 18.0f),
+                end = pt(48.2f, 90.0f)
+            )
+        )
+
+        // Subtle vertical depth shading along right fold edge of left pillar
+        val pillarFold = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(45.6f), y(43.5f))
+            lineTo(x(48.2f), y(43.5f))
+            lineTo(x(48.2f), y(69.0f))
+            lineTo(x(45.6f), y(69.0f))
+            close()
+        }
+        drawPath(
+            path = pillarFold,
+            brush = Brush.linearGradient(
+                colors = listOf(palette.logoCreaseMid, Color.Transparent),
+                start = pt(48.2f, 56.0f),
+                end = pt(45.6f, 56.0f)
+            )
+        )
     }
 }
