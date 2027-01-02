@@ -1,9 +1,16 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,39 +20,27 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.ui.premium.LocalPremiumExperienceState
-import com.example.ui.theme.KrasRed
-import com.example.ui.theme.KrasRedBright
-import com.example.ui.theme.OutfitFontFamily
 
 /**
- * Kras TV Canonical 3D Glass & Metallic Silver Wordmark "KRAS TV"
+ * Kras TV Canonical Unified Bright Yellow 3D Folded-Ribbon Wordmark "KRAS TV"
  *
- * Features:
- * 1. Single reusable composable drawing the word "KRAS TV" identically across the opening
- *    intro animation, Home header, Login screen, and Video Player:
- *    - Sculpted 3D glossy red crystal K from ic_kras_k with metallic silver rim reflections.
- *    - "RAS TV" in bold geometric Outfit Black typography with 3D extruded bevel depth,
- *      glossy red crystal gradient (#FF525D -> #E50914 -> #B20710 -> #5E0206), and
- *      metallic silver & platinum glass reflections clipped strictly to the letter shapes.
- * 2. Scales cleanly to any requested height (e.g., 28.dp for Home header, 44.dp for Login, 42.dp for Intro).
- * 3. Supports per-letter reveal and reflective light sweep hooks for the 2.2s cinematic intro.
+ * Every letter ('K', 'R', 'A', 'S', 'T', 'V') shares the exact same bright yellow-gold folded-ribbon
+ * shape, proportions, warm golden-amber fold shadows, and subtle concave bottom arch as the app icon 'K'.
+ * Always rendered left-to-right even inside Arabic RTL layouts so "KRAS TV" never reverses.
  */
 @Composable
 fun KrasLogo(
@@ -58,117 +53,94 @@ fun KrasLogo(
     onKPositioned: ((LayoutCoordinates) -> Unit)? = null,
     usePremium3DLogo: Boolean = LocalPremiumExperienceState.current.usePremium3DLogo
 ) {
-    // Exact aspect ratio of the folded-ribbon gold K glyph in ic_kras_k is 39 / 72 ≈ 0.542
+    // Exact aspect ratio of the folded-ribbon yellow K glyph in ic_kras_k is 39 / 72 ≈ 0.542
     val kWidth = height * (39f / 72f)
-    val spacerLetter = if (usePremium3DLogo) height * 0.10f else height * 0.12f
-    val spacerWord = if (usePremium3DLogo) height * 0.30f else height * 0.28f
+    val spacerLetter = height * 0.11f
+    val spacerWord = height * 0.32f
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .width(IntrinsicSize.Max)
-            .testTag("kras_tv_logo")
-    ) {
-        // 1. LUXURY 3D FOLDED-RIBBON GOLD LETTER 'K'
-        Box(
-            modifier = Modifier
-                .size(width = kWidth, height = height)
-                .then(
-                    if (onKPositioned != null) {
-                        Modifier.onGloballyPositioned { coords -> onKPositioned(coords) }
-                    } else Modifier
-                )
-                .then(kModifier)
+    // Always force LTR so "KRAS TV" renders in proper character order in Arabic RTL UI
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = modifier
+                .width(IntrinsicSize.Max)
+                .testTag("kras_tv_logo")
         ) {
-            SharedGlassK(modifier = Modifier.fillMaxSize())
-        }
-
-        Spacer(modifier = Modifier.width(spacerLetter))
-
-        // 2. "RAS TV" — Sculpted 3D Metallic Gold Letters
-        if (letterAlphaProvider != null) {
-            // Animated per-letter reveal mode with reflective light sweep
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (usePremium3DLogo) Arrangement.spacedBy(height * 0.08f) else Arrangement.Start,
+            // 1. BRIGHT YELLOW FOLDED-RIBBON LETTER 'K'
+            Box(
                 modifier = Modifier
-                    .width(IntrinsicSize.Max)
-                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                    .drawWithContent {
-                        drawContent()
-                        if (wordSweepProgress > 0.01f && wordSweepProgress < 0.99f) {
-                            val w = size.width
-                            val h = size.height
-                            val beamWidth = w * 0.38f
-                            val startX = (wordSweepProgress * (w + beamWidth * 2f)) - beamWidth
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color(0x55FFF08A),
-                                        Color(0xE6FFFFFF),
-                                        Color(0x88FFD000),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(startX, 0f),
-                                    end = Offset(startX + beamWidth, h)
-                                ),
-                                blendMode = BlendMode.SrcAtop
-                            )
-                        }
-                    }
+                    .size(width = kWidth, height = height)
+                    .then(
+                        if (onKPositioned != null) {
+                            Modifier.onGloballyPositioned { coords -> onKPositioned(coords) }
+                        } else Modifier
+                    )
+                    .then(kModifier)
             ) {
-                listOf('R', 'A', 'S').forEach { ch ->
-                    if (usePremium3DLogo) {
-                        Premium3DLogoGlyph(
-                            char = ch,
-                            height = height,
-                            alpha = letterAlphaProvider(ch),
-                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
-                        )
-                    } else {
-                        KrasLogoLetter(
-                            char = ch,
-                            height = height,
-                            alpha = letterAlphaProvider(ch),
-                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(spacerWord))
-                listOf('T', 'V').forEach { ch ->
-                    if (usePremium3DLogo) {
-                        Premium3DLogoGlyph(
-                            char = ch,
-                            height = height,
-                            alpha = letterAlphaProvider(ch),
-                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
-                        )
-                    } else {
-                        KrasLogoLetter(
-                            char = ch,
-                            height = height,
-                            alpha = letterAlphaProvider(ch),
-                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
-                        )
-                    }
-                }
+                SharedGlassK(modifier = Modifier.fillMaxSize())
             }
-        } else {
-            // Static crisp mode (used consistently across Home header, Login, Video Player, Settings, Skeletons)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.width(IntrinsicSize.Max)
-            ) {
-                if (usePremium3DLogo) {
+
+            Spacer(modifier = Modifier.width(spacerLetter))
+
+            // 2. "RAS TV" — Exact matching Bright Yellow Folded-Ribbon Letters
+            if (letterAlphaProvider != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(height * 0.11f),
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            if (wordSweepProgress > 0.01f && wordSweepProgress < 0.99f) {
+                                val w = size.width
+                                val h = size.height
+                                val beamWidth = w * 0.38f
+                                val startX = (wordSweepProgress * (w + beamWidth * 2f)) - beamWidth
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color(0x55FFF08A),
+                                            Color(0xE6FFFFFF),
+                                            Color(0x88FFD000),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(startX, 0f),
+                                        end = Offset(startX + beamWidth, h)
+                                    ),
+                                    blendMode = BlendMode.SrcAtop
+                                )
+                            }
+                        }
+                ) {
+                    listOf('R', 'A', 'S').forEach { ch ->
+                        Premium3DLogoGlyph(
+                            char = ch,
+                            height = height,
+                            alpha = letterAlphaProvider(ch),
+                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacerWord - height * 0.11f))
+                    listOf('T', 'V').forEach { ch ->
+                        Premium3DLogoGlyph(
+                            char = ch,
+                            height = height,
+                            alpha = letterAlphaProvider(ch),
+                            offsetY = letterOffsetProvider?.invoke(ch) ?: 0f
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.width(IntrinsicSize.Max)
+                ) {
                     Premium3DLogoSegment(text = "RAS", height = height)
                     Spacer(modifier = Modifier.width(spacerWord))
                     Premium3DLogoSegment(text = "TV", height = height)
-                } else {
-                    KrasLogoText(text = "RAS", height = height)
-                    Spacer(modifier = Modifier.width(spacerWord))
-                    KrasLogoText(text = "TV", height = height)
                 }
             }
         }
@@ -213,228 +185,5 @@ fun SharedGlassK(
                 canvas.restore()
             }
         }
-    }
-}
-
-/**
- * 3D Glass & Metallic Silver text renderer for static wordmark segments ("RAS", "TV")
- * with sculpted depth extrusion, ruby crystal gradient, and platinum-silver specular highlight
- * strictly clipped to the letter shapes.
- */
-@Composable
-private fun KrasLogoText(
-    text: String,
-    height: Dp,
-    modifier: Modifier = Modifier
-) {
-    val fontSize = (height.value * 1.15f).sp
-    val letterSpacing = (height.value * 0.045f).sp
-    val shadowBlur = height.value * 0.20f
-    val shadowOffset = height.value * 0.055f
-    val depthOffsetDp = (height.value * 0.032f).dp
-
-    val crystalRedBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFF08A),
-                KrasRedBright,
-                KrasRed,
-                Color(0xFFE5A900),
-                Color(0xFF8C6200)
-            )
-        )
-    }
-
-    val extrusionBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF52441A),
-                Color(0xFF2B2208),
-                Color(0xFF141004)
-            )
-        )
-    }
-
-    Box(modifier = modifier) {
-        // 1. 3D Extruded Bevel Depth Layer
-        Text(
-            text = text,
-            maxLines = 1,
-            softWrap = false,
-            style = TextStyle(
-                brush = extrusionBrush,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily,
-                letterSpacing = letterSpacing,
-                platformStyle = PlatformTextStyle(includeFontPadding = false)
-            ),
-            modifier = Modifier.offset(x = depthOffsetDp * 0.75f, y = depthOffsetDp)
-        )
-
-        // 2. Main Glossy Red Crystal Body + Metallic Silver Specular Reflections (clipped to glyph)
-        Text(
-            text = text,
-            maxLines = 1,
-            softWrap = false,
-            style = TextStyle(
-                brush = crystalRedBrush,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily,
-                letterSpacing = letterSpacing,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                shadow = Shadow(
-                    color = KrasRed.copy(alpha = 0.55f),
-                    offset = Offset(0f, shadowOffset),
-                    blurRadius = shadowBlur
-                )
-            ),
-            modifier = Modifier
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    val h = size.height
-                    // Upper metallic silver & crystal glass reflection
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFF8FAFC).copy(alpha = 0.44f),
-                                Color(0xFFCBD5E1).copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            startY = 0f,
-                            endY = h * 0.48f
-                        ),
-                        blendMode = BlendMode.SrcAtop
-                    )
-                    // Subtle lower metallic silver rim reflection
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color(0xFFCBD5E1).copy(alpha = 0.18f)
-                            ),
-                            startY = h * 0.82f,
-                            endY = h
-                        ),
-                        blendMode = BlendMode.SrcAtop
-                    )
-                }
-        )
-    }
-}
-
-/**
- * Individual 3D glass & metallic silver animated letter for the opening intro reveal.
- */
-@Composable
-private fun KrasLogoLetter(
-    char: Char,
-    height: Dp,
-    alpha: Float,
-    offsetY: Float,
-    modifier: Modifier = Modifier
-) {
-    val fontSize = (height.value * 1.15f).sp
-    val letterSpacing = (height.value * 0.045f).sp
-    val shadowBlur = height.value * 0.20f
-    val shadowOffset = height.value * 0.055f
-    val depthOffsetDp = (height.value * 0.032f).dp
-
-    val crystalRedBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFF08A),
-                KrasRedBright,
-                KrasRed,
-                Color(0xFFE5A900),
-                Color(0xFF8C6200)
-            )
-        )
-    }
-
-    val extrusionBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF52441A),
-                Color(0xFF2B2208),
-                Color(0xFF141004)
-            )
-        )
-    }
-
-    Box(
-        modifier = modifier.graphicsLayer {
-            this.alpha = alpha
-            this.translationY = offsetY
-        }
-    ) {
-        // 1. 3D Extruded Bevel Depth Layer
-        Text(
-            text = char.toString(),
-            maxLines = 1,
-            softWrap = false,
-            style = TextStyle(
-                brush = extrusionBrush,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily,
-                letterSpacing = letterSpacing,
-                platformStyle = PlatformTextStyle(includeFontPadding = false)
-            ),
-            modifier = Modifier.offset(x = depthOffsetDp * 0.75f, y = depthOffsetDp)
-        )
-
-        // 2. Main Glossy Red Crystal Body + Metallic Silver Specular Reflections (clipped to glyph)
-        Text(
-            text = char.toString(),
-            maxLines = 1,
-            softWrap = false,
-            style = TextStyle(
-                brush = crystalRedBrush,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily,
-                letterSpacing = letterSpacing,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                shadow = Shadow(
-                    color = KrasRed.copy(alpha = 0.55f),
-                    offset = Offset(0f, shadowOffset),
-                    blurRadius = shadowBlur
-                )
-            ),
-            modifier = Modifier
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    val h = size.height
-                    // Upper metallic silver & crystal glass reflection
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFF8FAFC).copy(alpha = 0.44f),
-                                Color(0xFFCBD5E1).copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            startY = 0f,
-                            endY = h * 0.48f
-                        ),
-                        blendMode = BlendMode.SrcAtop
-                    )
-                    // Subtle lower metallic silver rim reflection
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color(0xFFCBD5E1).copy(alpha = 0.18f)
-                            ),
-                            startY = h * 0.82f,
-                            endY = h
-                        ),
-                        blendMode = BlendMode.SrcAtop
-                    )
-                }
-        )
     }
 }

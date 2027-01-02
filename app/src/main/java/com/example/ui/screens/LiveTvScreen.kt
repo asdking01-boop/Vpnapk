@@ -103,6 +103,7 @@ import com.example.data.model.MediaItem
 import com.example.player.ExoPlayerWrapper
 import com.example.player.PlayerImmersiveHelper
 import com.example.player.PlayerTrackOption
+import com.example.ui.components.KrasLogo
 import com.example.player.PlayerUiState
 import com.example.player.VideoQualityVariant
 import com.example.ui.components.DynamicAmbientPosterBackdrop
@@ -1708,29 +1709,23 @@ private fun EmbeddedLiveVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        KrasLogo(height = 22.dp)
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
-                                .shadow(12.dp, RoundedCornerShape(8.dp), spotColor = LuxuryGold)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(GoldGradientBrush),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(LuxuryGoldBadgeBg)
+                                .border(0.8.dp, LuxuryGold.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = "K",
-                                color = KrasOnGold,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 15.sp
+                                text = if (isArabic) "بث مباشر" else "LIVE",
+                                color = LuxuryGold,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.sp
                             )
                         }
-                        Text(
-                            text = if (isArabic) "KRAS TV بث مباشر" else "KRAS TV LIVE",
-                            color = Color.White,
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp,
-                            letterSpacing = 1.2.sp
-                        )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

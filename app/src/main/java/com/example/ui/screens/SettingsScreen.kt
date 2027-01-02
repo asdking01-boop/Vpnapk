@@ -44,6 +44,7 @@ import com.example.data.model.SubscriptionStatus
 import com.example.data.api.TmdbDiagnosticsReport
 import com.example.data.model.TmdbAccountUiState
 import com.example.data.model.TmdbAuthStatus
+import com.example.data.model.TmdbMetadataLanguage
 import com.example.data.model.TmdbSyncStatus
 import com.example.data.model.UserSettings
 import com.example.player.PlayerImmersiveHelper
@@ -152,13 +153,7 @@ fun SettingsScreen(
         }
     }
 
-    val accentColors = listOf(
-        Pair("Luxury Gold", LuxuryGold),
-        Pair("Neon Cyan", AccentCyan),
-        Pair("Deep Gold", LuxuryGoldDeep),
-        Pair("Emerald", AccentEmerald),
-        Pair("Violet", AccentPurple)
-    )
+    val isSyncBusy = smartSyncState.isManualSyncRunning || smartSyncState.isBackgroundSyncRunning
 
     Column(
         modifier = modifier
@@ -166,23 +161,244 @@ fun SettingsScreen(
             .background(OledBlack)
             .testTag("settings_screen")
     ) {
-        KrasTopScreenHeader(
-            title = if (isArabic) "المزيد" else "More",
-            subtitle = activeAccount?.name
-        )
+        // World-class minimal top bar: Title + unified yellow KRAS TV logo
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isArabic) "المزيد" else "More",
+                color = Color.White,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 26.sp
+            )
+            KrasLogo(height = 19.dp)
+        }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 14.dp, bottom = 100.dp)
+            contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 0. Quick Access Hub: Favorites, Continue Watching, Downloads, About
-            item {
+            // 1. PROFILE & SUBSCRIPTION HERO CARD (Unified Account + Status + Multi-Account Switcher)
+            item(key = "profile_subscription_card") {
+                val statusColor = when (subscriptionInfo.status) {
+                    SubscriptionStatus.ACTIVE -> AccentEmerald
+                    SubscriptionStatus.EXPIRING_SOON -> LuxuryGold
+                    SubscriptionStatus.EXPIRED -> KrasErrorRed
+                    else -> TextSecondary
+                }
+
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(OledSurface)
+                        .border(0.9.dp, LuxuryGold.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(GoldGradientBrush),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = "Profile",
+                                    tint = KrasOnGold,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = activeAccount?.name ?: (if (isArabic) "بدون حساب" else "No Account"),
+                                    color = Color.White,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(statusColor)
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(subscriptionInfo.statusLabel(isArabic = isArabic))
+                                            val rem = subscriptionInfo.remainingDaysText(isArabic = isArabic)
+                                            if (rem.isNotBlank() && rem != "—") {
+                                                append(" • ")
+                                                append(rem)
+                                            }
+                                        },
+                                        color = statusColor,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    currentTimeMs = System.currentTimeMillis()
+                                    onRefreshSubscriptionClick()
+                                },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(OledSurfaceElevated)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Refresh subscription",
+                                    tint = LuxuryGold,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(LuxuryGold)
+                                    .clickable(onClick = onAddAccountClick)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = if (isArabic) "+ حساب" else "+ Account",
+                                    color = KrasOnGold,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+
+                    // Compact expiry metadata strip
+                    val expiryText = subscriptionInfo.expirationDateText(isArabic = isArabic)
+                    if (expiryText.isNotBlank() && expiryText != "—") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(OledSurfaceElevated)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "تاريخ انتهاء الاشتراك" else "Subscription Expires",
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                            Text(
+                                text = expiryText,
+                                color = LuxuryGold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // Multi-account switcher (shown only when >1 saved accounts exist)
+                    if (accounts.size > 1) {
+                        HorizontalDivider(color = OledHairline)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = if (isArabic) "الحسابات المحفوظة" else "Saved Accounts",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            accounts.forEach { acc ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (acc.isActive) LuxuryGoldBadgeBg else Color.Transparent)
+                                        .clickable { onSwitchAccount(acc.id) }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = acc.name,
+                                        color = if (acc.isActive) LuxuryGold else Color.White,
+                                        fontWeight = if (acc.isActive) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (acc.isActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(LuxuryGold)
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isArabic) "نشط" else "ACTIVE",
+                                                color = KrasOnGold,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    } else {
+                                        IconButton(
+                                            onClick = { onRemoveAccount(acc.id) },
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint = TextMuted,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. QUICK ACCESS HUB (Favorites, Continue Watching, Downloads, About)
+            item(key = "quick_access_hub") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -224,688 +440,241 @@ fun SettingsScreen(
                 }
             }
 
-            // 1. Account & User Profile Management Card
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(OledSurface)
-                        .border(0.8.dp, LuxuryGold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            // 3. PLAYBACK & LIVE TV (Clean unified streaming settings)
+            item(key = "playback_live_section") {
+                MoreSettingsSectionCard(
+                    title = if (isArabic) "المشغّل والبث المباشر" else "Playback & Live TV",
+                    icon = Icons.Default.PlayCircleOutline,
+                    modifier = Modifier.testTag("settings_live_tv_card")
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    // Default Aspect Ratio
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "نسبة عرض الشاشة" else "Default Aspect Ratio",
+                        options = listOf(
+                            AspectRatioMode.FIT to (if (isArabic) "احتواء" else "Fit"),
+                            AspectRatioMode.FILL to (if (isArabic) "ملء" else "Fill"),
+                            AspectRatioMode.ZOOM to (if (isArabic) "تكبير" else "Zoom")
+                        ),
+                        selected = userSettings.defaultAspectRatio,
+                        onSelect = { onUpdateSettings(userSettings.copy(defaultAspectRatio = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Smart Buffer Size
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "حجم التخزين المؤقت" else "Smart Buffer",
+                        options = listOf(
+                            "Standard" to (if (isArabic) "قياسي" else "Standard"),
+                            "Large" to (if (isArabic) "كبير" else "Large"),
+                            "Aggressive" to (if (isArabic) "أقصى" else "Max")
+                        ),
+                        selected = userSettings.bufferSize,
+                        onSelect = { onUpdateSettings(userSettings.copy(bufferSize = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Live Channel Order
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "ترتيب قنوات البث المباشر" else "Live Channel Order",
+                        options = listOf(
+                            LiveChannelOrder.SMART to (if (isArabic) "ذكي" else "Smart"),
+                            LiveChannelOrder.SERVER to (if (isArabic) "السيرفر" else "Server"),
+                            LiveChannelOrder.A_TO_Z to "A–Z"
+                        ),
+                        selected = userSettings.liveChannelOrder,
+                        onSelect = { onUpdateSettings(userSettings.copy(liveChannelOrder = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Background Playback (single clean Switch)
+                    MoreToggleRow(
+                        title = if (isArabic) "التشغيل في الخلفية" else "Background Playback",
+                        subtitle = if (isArabic) "استمرار صوت البث المباشر عند الخروج أو قفل الشاشة"
+                        else "Keep Live TV audio playing in background & lock screen controls",
+                        checked = userSettings.backgroundPlayback,
+                        onCheckedChange = { onUpdateSettings(userSettings.copy(backgroundPlayback = it)) },
+                        switchTestTag = "background_playback_switch"
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Silence Notifications (DND)
+                    MoreToggleRow(
+                        title = if (isArabic) "كتم الإشعارات أثناء المشاهدة" else "Do Not Disturb While Watching",
+                        subtitle = if (isArabic) "كتم المكالمات والإشعارات تلقائياً داخل المشغّل"
+                        else "Automatically silence notifications during video playback",
+                        checked = userSettings.silenceNotificationsWhileWatching,
+                        onCheckedChange = { enable ->
+                            if (enable) {
+                                if (PlayerImmersiveHelper.isDndPermissionGranted(context)) {
+                                    onUpdateSettings(userSettings.copy(silenceNotificationsWhileWatching = true))
+                                } else {
+                                    showDndPermissionDialog = true
+                                }
+                            } else {
+                                onUpdateSettings(userSettings.copy(silenceNotificationsWhileWatching = false))
+                            }
+                        }
+                    )
+                }
+            }
+
+            // 4. DISPLAY & LANGUAGE (App language, Movie info language, Card layout, Intro sound)
+            item(key = "display_language_section") {
+                MoreSettingsSectionCard(
+                    title = if (isArabic) "العرض واللغة" else "Display & Language",
+                    icon = Icons.Default.Language
+                ) {
+                    // App Interface Language
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "لغة التطبيق" else "App Language",
+                        options = listOf(
+                            "العربية" to "العربية",
+                            "English" to "English"
+                        ),
+                        selected = if (isArabic) "العربية" else "English",
+                        onSelect = { onUpdateSettings(userSettings.copy(language = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // TMDb Movie & Series Metadata Language
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "لغة معلومات الأفلام والمسلسلات" else "Movie & Series Info Language",
+                        options = listOf(
+                            TmdbMetadataLanguage.ARABIC to "العربية",
+                            TmdbMetadataLanguage.ENGLISH to "English",
+                            TmdbMetadataLanguage.FOLLOW_APP to (if (isArabic) "تلقائي" else "Auto")
+                        ),
+                        selected = userSettings.tmdbMetadataLanguage,
+                        onSelect = { onUpdateSettings(userSettings.copy(tmdbMetadataLanguage = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Card Layout Style
+                    MoreSegmentedSettingRow(
+                        label = if (isArabic) "نمط بطاقات العرض" else "Card Layout",
+                        options = listOf(
+                            CardStyle.POSTER to (if (isArabic) "بوستر" else "Poster"),
+                            CardStyle.WIDE to (if (isArabic) "عريض" else "Wide"),
+                            CardStyle.COMPACT to (if (isArabic) "مدمج" else "Compact")
+                        ),
+                        selected = userSettings.cardStyle,
+                        onSelect = { onUpdateSettings(userSettings.copy(cardStyle = it)) }
+                    )
+
+                    HorizontalDivider(color = OledHairline)
+
+                    // Intro Sound
+                    MoreToggleRow(
+                        title = if (isArabic) "صوت شاشة البداية" else "Launch Intro Sound",
+                        subtitle = if (isArabic) "تشغيل المؤثر الصوتي السينمائي عند فتح التطبيق"
+                        else "Play cinematic intro sound when launching the app",
+                        checked = userSettings.playIntroSound,
+                        onCheckedChange = { onUpdateSettings(userSettings.copy(playIntroSound = it)) }
+                    )
+                }
+            }
+
+            // 5. LIBRARY & SYNC (Clean, compact Smart Sync & Full Refresh)
+            item(key = "library_sync_section") {
+                MoreSettingsSectionCard(
+                    title = if (isArabic) "المكتبة والمزامنة" else "Library & Sync",
+                    icon = Icons.Default.Sync
+                ) {
+                    MoreToggleRow(
+                        title = if (isArabic) "المزامنة الذكية التلقائية" else "Automatic Smart Sync",
+                        subtitle = smartSyncState.activeManualMessage
+                            ?: if (isArabic) "تحديث القنوات والأفلام والمسلسلات تلقائياً في الخلفية"
+                            else "Keep channels, movies, and series updated automatically",
+                        checked = userSettings.smartAutoSyncEnabled,
+                        onCheckedChange = { onUpdateSettings(userSettings.copy(smartAutoSyncEnabled = it)) }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(LuxuryGold)
+                                .clickable(enabled = !isSyncBusy) { onSyncNowClick() }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (isArabic) "الحساب والملفات الشخصية" else "Active Subscription & Profiles",
-                                color = LuxuryGoldText,
-                                fontSize = 14.sp,
-                                fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.Bold
-                            )
-                            TextButton(onClick = onAddAccountClick) {
+                            if (isSyncBusy) {
+                                CircularProgressIndicator(
+                                    color = KrasOnGold,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
                                 Text(
-                                    if (isArabic) "+ إضافة حساب" else "+ Add Account",
-                                    color = LuxuryGold,
-                                    fontSize = 12.sp,
+                                    text = if (isArabic) "مزامنة الآن" else "Sync Now",
+                                    color = KrasOnGold,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
-
-                        if (activeAccount != null) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(GoldGradientBrush),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Person, contentDescription = "User", tint = KrasOnGold)
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = activeAccount.name,
-                                        color = Color.White,
-                                        fontFamily = OutfitFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.sp
-                                    )
-                                    Text(
-                                        text = "${subscriptionInfo.statusLabel(isArabic = isArabic)} • ${subscriptionInfo.expirationDateText(isArabic = isArabic)}",
-                                        color = TextSecondary,
-                                        fontSize = 11.5.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (accounts.size > 1) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OledSurfaceElevated)
+                                .border(0.8.dp, LuxuryGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .clickable(enabled = !isSyncBusy) { onFullRefreshClick() }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                if (isArabic) "تبديل الحساب:" else "Switch Account:",
-                                color = TextSecondary,
-                                fontSize = 11.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            accounts.forEach { acc ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onSwitchAccount(acc.id) }
-                                        .padding(vertical = 7.dp, horizontal = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = acc.name,
-                                        color = if (acc.isActive) LuxuryGold else Color.White,
-                                        fontWeight = if (acc.isActive) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 13.sp
-                                    )
-                                    if (acc.isActive) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(50))
-                                                .background(LuxuryGold)
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                if (isArabic) "نشط" else "ACTIVE",
-                                                color = KrasOnGold,
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                        }
-                                    } else {
-                                        IconButton(
-                                            onClick = { onRemoveAccount(acc.id) },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = TextMuted, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-        // 1b. Subscription Information & Remaining Duration Card (Supports English & Arabic)
-        item {
-            SubscriptionInformationCard(
-                subscriptionInfo = subscriptionInfo,
-                isArabic = isArabic,
-                onRefreshClick = {
-                    currentTimeMs = System.currentTimeMillis()
-                    onRefreshSubscriptionClick()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            )
-        }
-
-        // 1b-2. Settings → Synchronization (Global Smart Sync Engine Controls)
-        item {
-            SynchronizationSettingsCard(
-                userSettings = userSettings,
-                syncState = smartSyncState,
-                isArabic = isArabic,
-                onUpdateSettings = onUpdateSettings,
-                onSyncNowClick = onSyncNowClick,
-                onFullRefreshClick = onFullRefreshClick,
-                onSyncSingleTypeClick = onSyncSingleTypeClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            )
-        }
-
-        // 1c. TMDb Account & Sync Card (In-App Direct HTTPS Login & Two-Way Sync)
-        item {
-            TmdbAccountSyncCard(
-                tmdbAccountState = tmdbAccountState,
-                isArabic = isArabic,
-                onLoginClick = onLoginTmdbAccountClick,
-                onConnectClick = onConnectTmdbAccountClick,
-                onCompleteAuthClick = onCompleteTmdbAuthClick,
-                onCancelAuthClick = onCancelTmdbAuthClick,
-                onSyncNowClick = onSyncTmdbNowClick,
-                onToggleAutoSync = onToggleTmdbAutoSync,
-                onDisconnectClick = onDisconnectTmdbAccountClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            )
-        }
-
-        // 1c-2. Settings -> TMDb -> Metadata Language (العربية Default / English / Follow App Language)
-        item {
-            TmdbMetadataLanguageCard(
-                selectedLanguage = userSettings.tmdbMetadataLanguage,
-                appLanguageIsArabic = isArabic,
-                isUiArabic = isArabic,
-                onSelectLanguage = { selectedLang ->
-                    onUpdateSettings(userSettings.copy(tmdbMetadataLanguage = selectedLang))
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            )
-        }
-
-        // 1d. Settings -> TMDb -> Connection Diagnostics
-        item {
-            TmdbDiagnosticsCard(
-                report = tmdbDiagnosticsReport,
-                isArabic = isArabic,
-                onTestConnectionClick = onTestTmdbConnectionClick,
-                onRefreshMetadataClick = onRefreshTmdbMetadataClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            )
-        }
-
-        // 2. Live TV Settings (Channel Order)
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .liquidGlassPanel(cornerRadius = 20.dp)
-                    .testTag("settings_live_tv_card")
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Live TV",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text("Channel order", color = TextSecondary, fontSize = 12.sp)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LiveChannelOrder.values().forEach { orderOption ->
-                            val isSelected = userSettings.liveChannelOrder == orderOption
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) LuxuryGoldBadgeBg else OledSurface)
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) LuxuryGold else OledHairline,
-                                        RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable {
-                                        onUpdateSettings(userSettings.copy(liveChannelOrder = orderOption))
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    .testTag("channel_order_${orderOption.name.lowercase()}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = orderOption.label,
-                                    color = if (isSelected) LuxuryGold else Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = {
-                                        onUpdateSettings(userSettings.copy(liveChannelOrder = orderOption))
-                                    },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = LuxuryGold,
-                                        unselectedColor = TextSecondary
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = Color.White.copy(alpha = 0.08f),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-
-                    // Background Playback Setting (Enabled / Disabled)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "Background Playback",
-                                color = Color.White,
-                                fontSize = 13.sp,
+                                text = if (isArabic) "تحديث كامل" else "Full Refresh",
+                                color = LuxuryGold,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Continue Live TV audio and show Samsung/Android media notification controls when pressing Home or locking the screen",
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = userSettings.backgroundPlayback,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings(userSettings.copy(backgroundPlayback = enabled))
-                            },
-                            colors = krasGoldSwitchColors(),
-                            modifier = Modifier.testTag("background_playback_switch")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(true to "Enabled", false to "Disabled").forEach { (enabledValue, label) ->
-                            val isSelected = userSettings.backgroundPlayback == enabledValue
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) LuxuryGold else OledSurfaceElevated)
-                                    .border(
-                                        width = 0.8.dp,
-                                        color = if (isSelected) LuxuryGold else OledHairline,
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable {
-                                        onUpdateSettings(userSettings.copy(backgroundPlayback = enabledValue))
-                                    }
-                                    .padding(vertical = 10.dp)
-                                    .testTag("background_playback_${label.lowercase()}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (isArabic) (if (enabledValue) "مفعّل" else "معطّل") else label,
-                                    color = if (isSelected) KrasOnGold else Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-                                )
-                            }
                         }
                     }
                 }
             }
-        }
 
-        // 3A. Appearance & Experience (Classic Original vs Cinematic Premium 2.0, 5 Premium Themes, Independent Toggles)
-        item {
-            AppearanceExperienceSettingsCard(
-                userSettings = userSettings,
-                isArabic = isArabic,
-                onUpdateSettings = onUpdateSettings,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
-
-        // 3B. Theme & Customization
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .liquidGlassPanel(cornerRadius = 20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        text = if (isArabic) "المظهر والتخصيص" else "Appearance & Theme",
-                        color = LuxuryGoldText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+            // 6. SECURITY, UPDATES & STORAGE (Parental PIN, Updates, Clear Cache)
+            item(key = "security_updates_section") {
+                MoreSettingsSectionCard(
+                    title = if (isArabic) "الأمان والتحديثات" else "Security & Updates",
+                    icon = Icons.Default.Shield
+                ) {
+                    // Parental Control
+                    MoreToggleRow(
+                        title = if (isArabic) "الرقابة الأبوية" else "Parental Control",
+                        subtitle = if (userSettings.parentalEnabled) {
+                            if (isArabic) "محتوى البالغين مقفل برمز PIN" else "Adult content locked with 4-digit PIN"
+                        } else {
+                            if (isArabic) "قفل محتوى البالغين برمز PIN" else "Lock adult content with a 4-digit PIN"
+                        },
+                        checked = userSettings.parentalEnabled,
+                        onCheckedChange = { showPinDialog = true }
                     )
-
-                    Text(if (isArabic) "اللون المميز" else "Accent Color", color = TextSecondary, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        accentColors.forEachIndexed { index, (name, color) ->
-                            val isSelected = userSettings.accentColorIndex == index
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                                    .border(
-                                        2.dp,
-                                        if (isSelected) Color.White else Color.Transparent,
-                                        CircleShape
-                                    )
-                                    .clickable {
-                                        onUpdateSettings(userSettings.copy(accentColorIndex = index))
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, contentDescription = name, tint = KrasOnGold, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-
-                    Text(if (isArabic) "نمط البطاقات" else "Card Layout Style", color = TextSecondary, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            CardStyle.POSTER to (if (isArabic) "بوستر" else "Poster"),
-                            CardStyle.WIDE to (if (isArabic) "عريض" else "Wide"),
-                            CardStyle.COMPACT to (if (isArabic) "مدمج" else "Compact")
-                        ).forEach { (style, label) ->
-                            val isSel = userSettings.cardStyle == style
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) LuxuryGold else OledSurfaceElevated)
-                                    .clickable { onUpdateSettings(userSettings.copy(cardStyle = style)) }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(label, color = if (isSel) KrasOnGold else Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(if (isArabic) "صوت المقدمة" else "Play intro sound", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                if (isArabic) "تشغيل المؤثر الصوتي السينمائي عند فتح التطبيق" else "Plays original cinematic boom/whoosh on launch",
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = userSettings.playIntroSound,
-                            onCheckedChange = { onUpdateSettings(userSettings.copy(playIntroSound = it)) },
-                            colors = krasGoldSwitchColors()
-                        )
-                    }
-                }
-            }
-        }
-
-        // 4. Playback & Streaming Engine
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .liquidGlassPanel(cornerRadius = 20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        text = if (isArabic) "المشغل والشبكة" else "Player & Network",
-                        color = LuxuryGoldText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(if (isArabic) "حجم التخزين المؤقت الذكي" else "Smart Buffer Size", color = TextSecondary, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf("Standard", "Large", "Aggressive").forEach { buf ->
-                            val isSel = userSettings.bufferSize == buf
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) LuxuryGold else OledSurfaceElevated)
-                                    .clickable { onUpdateSettings(userSettings.copy(bufferSize = buf)) }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(buf, color = if (isSel) KrasOnGold else Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                    }
-
-                    Text(if (isArabic) "نسبة العرض الافتراضية" else "Default Aspect Ratio", color = TextSecondary, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            AspectRatioMode.FIT to "Fit",
-                            AspectRatioMode.FILL to "Fill",
-                            AspectRatioMode.ZOOM to "Zoom"
-                        ).forEach { (mode, label) ->
-                            val isSel = userSettings.defaultAspectRatio == mode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSel) LuxuryGold else OledSurfaceElevated)
-                                    .clickable { onUpdateSettings(userSettings.copy(defaultAspectRatio = mode)) }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(label, color = if (isSel) KrasOnGold else Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = if (isArabic) "كتم الإشعارات أثناء المشاهدة" else "Silence notifications while watching",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (isArabic) "تفعيل عدم الإزعاج تلقائياً أثناء التشغيل واستعادة الإعداد السابق بعد الإغلاق"
-                                else "Automatically turns on Do Not Disturb during playback and restores your previous setting when closing the player",
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = userSettings.silenceNotificationsWhileWatching,
-                            onCheckedChange = { enable ->
-                                if (enable) {
-                                    if (PlayerImmersiveHelper.isDndPermissionGranted(context)) {
-                                        onUpdateSettings(userSettings.copy(silenceNotificationsWhileWatching = true))
-                                    } else {
-                                        showDndPermissionDialog = true
-                                    }
-                                } else {
-                                    onUpdateSettings(userSettings.copy(silenceNotificationsWhileWatching = false))
-                                }
-                            },
-                            colors = krasGoldSwitchColors()
-                        )
-                    }
 
                     HorizontalDivider(color = OledHairline)
 
-                    PlayerAmbientCinemaSettingsBlock(
-                        userSettings = userSettings,
-                        isArabic = isArabic,
-                        onUpdateSettings = onUpdateSettings
-                    )
-                }
-            }
-        }
-
-        // 5. Parental Controls & Security
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .liquidGlassPanel(cornerRadius = 20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = if (isArabic) "الرقابة الأبوية" else "Parental Control",
-                        color = LuxuryGoldText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                    // Auto-Check Updates
+                    MoreToggleRow(
+                        title = if (isArabic) "فحص التحديثات تلقائياً" else "Auto-Check for Updates",
+                        subtitle = if (isArabic) "التحقق من الإصدارات الجديدة كل 15 دقيقة"
+                        else "Checks for new releases automatically every 15 minutes",
+                        checked = userSettings.autoCheckUpdates,
+                        onCheckedChange = { onUpdateSettings(userSettings.copy(autoCheckUpdates = it)) },
+                        switchTestTag = "settings_auto_check_updates_switch"
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(if (isArabic) "قفل محتوى البالغين" else "Lock Adult Content", color = Color.White, fontSize = 13.sp)
-                            Text(
-                                text = if (userSettings.parentalEnabled) {
-                                    if (isArabic) "محمي برمز PIN من 4 أرقام" else "Protected by 4-digit PIN"
-                                } else {
-                                    if (isArabic) "معطّل" else "Disabled"
-                                },
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = userSettings.parentalEnabled,
-                            onCheckedChange = { showPinDialog = true },
-                            colors = krasGoldSwitchColors()
-                        )
-                    }
-                }
-            }
-        }
-
-        // 6. Language, Cache & About
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp)
-                    .liquidGlassPanel(cornerRadius = 20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = if (isArabic) "النظام والدعم" else "System & Support",
-                        color = LuxuryGoldText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    // Language Selector (English LTR / العربية RTL)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(if (isArabic) "اللغة" else "Language", color = Color.White, fontSize = 13.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("English", "العربية").forEach { lang ->
-                                val isSel = if (lang == "العربية") isArabic else !isArabic
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (isSel) LuxuryGold else OledSurfaceElevated)
-                                        .border(0.8.dp, if (isSel) LuxuryGold else OledHairline, RoundedCornerShape(50))
-                                        .clickable { onUpdateSettings(userSettings.copy(language = lang)) }
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        lang,
-                                        color = if (isSel) KrasOnGold else Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = OledHairline)
-
-                    // Clear Cache
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onClearCache()
-                                cacheClearedFeedback = true
-                            }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(if (isArabic) "مسح الذاكرة المؤقتة وسجل المشاهدة" else "Clear Cache & Watch History", color = Color.White, fontSize = 13.sp)
-                        Text(
-                            text = if (cacheClearedFeedback) (if (isArabic) "تم المسح!" else "Cleared!") else (if (isArabic) "مسح" else "Clear"),
-                            color = if (cacheClearedFeedback) AccentEmerald else LuxuryGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    HorizontalDivider(color = OledHairline)
-
-                    // Check for updates automatically toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = if (isArabic) "فحص التحديثات تلقائياً" else "Check for updates automatically",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (isArabic) "يتحقق من إصدارات GitHub تلقائياً كل 15 دقيقة" else "Checks GitHub Releases automatically up to once every 15 minutes",
-                                color = TextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = userSettings.autoCheckUpdates,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings(userSettings.copy(autoCheckUpdates = enabled))
-                            },
-                            colors = krasGoldSwitchColors(),
-                            modifier = Modifier.testTag("settings_auto_check_updates_switch")
-                        )
-                    }
-
-                    // Manual Check for updates button
+                    // Manual Check for Updates button
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -922,7 +691,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isArabic) "التحقق من التحديثات" else "Check for updates",
+                                text = if (isArabic) "التحقق من التحديثات" else "Check for Updates",
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
@@ -943,7 +712,7 @@ fun SettingsScreen(
                         } else {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SystemUpdate,
@@ -965,7 +734,6 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 2.dp)
                                 .testTag("settings_update_status_message"),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -994,26 +762,60 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = OledHairline)
 
-                    // About Kras TV
+                    // Clear Cache & Watch History
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showAboutDialog = true }
+                            .clickable {
+                                onClearCache()
+                                cacheClearedFeedback = true
+                            }
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(if (isArabic) "حول تطبيق KRAS TV" else "About Kras TV", color = Color.White, fontSize = 13.sp)
-                        Icon(Icons.Default.Info, contentDescription = "About", tint = LuxuryGold, modifier = Modifier.size(18.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isArabic) "مسح الذاكرة المؤقتة وسجل المشاهدة" else "Clear Cache & Watch History",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (isArabic) "تحرير المساحة المؤقتة وتنظيف السجل" else "Free temporary storage and reset history",
+                                color = TextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Text(
+                            text = if (cacheClearedFeedback) (if (isArabic) "تم المسح!" else "Cleared!") else (if (isArabic) "مسح" else "Clear"),
+                            color = if (cacheClearedFeedback) AccentEmerald else LuxuryGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
-        }
 
-        item {
-            Spacer(modifier = Modifier.height(80.dp))
+            // 7. CLEAN LUXURY BRAND FOOTER
+            item(key = "brand_footer") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    KrasLogo(height = 17.dp)
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
         }
-    }
     } // Close outer Column
 
     // Favorites & Watchlist Dialog
@@ -2455,3 +2257,133 @@ private fun TmdbSyncCountPill(
         )
     }
 }
+
+@Composable
+private fun MoreSettingsSectionCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(OledSurface)
+            .border(0.8.dp, OledHairline, RoundedCornerShape(22.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LuxuryGoldBadgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = LuxuryGold,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = title,
+                color = LuxuryGoldText,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.5.sp
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun <T> MoreSegmentedSettingRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(OledSurfaceElevated)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { (value, text) ->
+                val isSelected = selected == value
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) LuxuryGold else Color.Transparent)
+                        .clickable { onSelect(value) }
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = text,
+                        color = if (isSelected) KrasOnGold else TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    switchTestTag: String? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                color = TextSecondary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = krasGoldSwitchColors(),
+            modifier = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
+        )
+    }
+}
+
