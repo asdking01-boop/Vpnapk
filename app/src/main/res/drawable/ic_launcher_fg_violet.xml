@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- KRAS TV 3D Folded-Ribbon 'violet' K (108x108 Adaptive Safe Zone: X 40.5..67.5, Y 28..80) -->
+
+    <path android:pathData="M49.5,51.0 L56.2,48.5 L67.5,80.0 Q62.3,79.0 57.4,79.3 L49.0,57.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="52.5"
+                android:startY="49.5"
+                android:endX="63.5"
+                android:endY="79.8"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#48127A" />
+                <item android:offset="0.24" android:color="#7326B5" />
+                <item android:offset="0.52" android:color="#9D4EDD" />
+                <item android:offset="1.0" android:color="#C77DFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M57.6,28.0 L67.5,28.0 L49.8,63.2 L49.8,47.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="49.8"
+                android:startY="63.2"
+                android:endX="66.5"
+                android:endY="28.0"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#7326B5" />
+                <item android:offset="0.20" android:color="#8939CC" />
+                <item android:offset="0.48" android:color="#9D4EDD" />
+                <item android:offset="1.0" android:color="#C77DFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M49.8,47.0 L54.6,37.4 L54.6,53.7 L49.8,63.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="49.8"
+                android:startY="55.0"
+                android:endX="54.6"
+                android:endY="51.8"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#AA3A0C66" />
+                <item android:offset="0.55" android:color="#40651FA1" />
+                <item android:offset="1.0" android:color="#009D4EDD" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M40.5,28.0 L49.8,28.0 L49.8,79.3 Q45.1,79.0 40.5,80.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40.5"
+                android:startY="28.0"
+                android:endX="49.8"
+                android:endY="80.0"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#C77DFF" />
+                <item android:offset="0.52" android:color="#9D4EDD" />
+                <item android:offset="0.86" android:color="#8F3ED1" />
+                <item android:offset="1.0" android:color="#7B2CBF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M48.0,46.0 L49.8,46.0 L49.8,64.2 L48.0,64.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="49.8"
+                android:startY="55.0"
+                android:endX="48.0"
+                android:endY="55.0"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#5548127A" />
+                <item android:offset="1.0" android:color="#009D4EDD" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

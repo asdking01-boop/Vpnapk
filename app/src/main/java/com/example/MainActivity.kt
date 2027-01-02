@@ -121,6 +121,10 @@ class MainActivity : ComponentActivity() {
 
             KrasThemePaletteState.selectByIndex(userSettings.accentColorIndex)
             val activePalette = KrasThemePaletteState.current
+            val appContext = LocalContext.current
+            LaunchedEffect(userSettings.accentColorIndex) {
+                AppIconManager.syncLauncherIcon(appContext, userSettings.accentColorIndex)
+            }
 
             val preferArabicMetadata = remember(userSettings.tmdbMetadataLanguage, userSettings.language) {
                 userSettings.resolvePreferArabicMetadata()

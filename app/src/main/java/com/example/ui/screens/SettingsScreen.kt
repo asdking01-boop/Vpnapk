@@ -528,14 +528,22 @@ fun SettingsScreen(
                     title = if (isArabic) "العرض واللغة" else "Display & Language",
                     icon = Icons.Default.Palette
                 ) {
-                    // Live App Color Theme Picker (instant app-wide accent switch)
+                    // Live App Color Theme Picker (instant app-wide accent + launcher icon switch)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = if (isArabic) "لون التطبيق" else "App Color Theme",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (isArabic) "لون التطبيق والأيقونة" else "App Color & Icon Theme",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (isArabic) "يغيّر لون التطبيق بالكامل وأيقونة حرف K تلقائياً"
+                                else "Updates the entire app accent and K launcher icon automatically",
+                                color = TextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
                         // Featured Top Row: Luxury Gold & Cinema Red (#E50914)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -559,6 +567,7 @@ fun SettingsScreen(
                                         .clickable {
                                             KrasThemePaletteState.selectByIndex(palette.index)
                                             onUpdateSettings(userSettings.copy(accentColorIndex = palette.index))
+                                            AppIconManager.syncLauncherIcon(context, palette.index)
                                         }
                                         .padding(horizontal = 12.dp, vertical = 11.dp)
                                         .testTag("theme_color_${palette.index}"),
@@ -622,6 +631,7 @@ fun SettingsScreen(
                                         .clickable {
                                             KrasThemePaletteState.selectByIndex(palette.index)
                                             onUpdateSettings(userSettings.copy(accentColorIndex = palette.index))
+                                            AppIconManager.syncLauncherIcon(context, palette.index)
                                         }
                                         .padding(horizontal = 8.dp, vertical = 9.dp)
                                         .testTag("theme_color_${palette.index}"),
