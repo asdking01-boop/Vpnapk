@@ -325,15 +325,15 @@ private fun CinematicKLightingBackdrop(
         val cy = size.height / 2f
         val minDim = size.minDimension
 
-        // 1. Center Volumetric Red Light (0.0–0.5s subtle emergence, intensifies through 2.0s)
+        // 1. Center Volumetric Gold Light (0.0–0.5s subtle emergence, intensifies through 2.0s)
         if (centerLightAlpha > 0.005f) {
             val glowRadius = (minDim * 0.42f * centerLightScale).coerceAtLeast(1f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        KrasRedBright.copy(alpha = 0.28f * centerLightAlpha),
-                        KrasRed.copy(alpha = 0.14f * centerLightAlpha),
-                        Color(0xFF590206).copy(alpha = 0.05f * centerLightAlpha),
+                        Color(0xFFFFE34D).copy(alpha = 0.24f * centerLightAlpha),
+                        Color(0xFFFFD000).copy(alpha = 0.12f * centerLightAlpha),
+                        Color(0xFF4A3400).copy(alpha = 0.05f * centerLightAlpha),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -344,19 +344,18 @@ private fun CinematicKLightingBackdrop(
             )
         }
 
-        // 2. Stage 3 (1.2–2.0s): Horizontal Red Horizon Reflection & Subtle Corner Silk Contours
+        // 2. Stage 3 (1.2–2.0s): Horizontal Gold Horizon Reflection & Subtle Corner Silk Contours
         if (depthLightingAlpha > 0.005f) {
             val horizonY = cy + minDim * 0.285f
             val horizonHalfWidth = minDim * 0.36f
 
-            // Soft red floor reflection pool below the horizon line (matching reference image)
             val floorGlowRadiusX = minDim * 0.24f
             val floorGlowRadiusY = minDim * 0.085f
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        KrasRedBright.copy(alpha = 0.34f * depthLightingAlpha),
-                        KrasRed.copy(alpha = 0.14f * depthLightingAlpha),
+                        Color(0xFFFFE34D).copy(alpha = 0.30f * depthLightingAlpha),
+                        Color(0xFFE5A900).copy(alpha = 0.13f * depthLightingAlpha),
                         Color.Transparent
                     ),
                     center = Offset(cx, horizonY + floorGlowRadiusY * 0.25f),
@@ -366,16 +365,16 @@ private fun CinematicKLightingBackdrop(
                 size = Size(floorGlowRadiusX * 2f, floorGlowRadiusY * 1.8f)
             )
 
-            // Razor-thin horizontal red laser horizon line
+            // Razor-thin horizontal gold horizon line
             drawLine(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        KrasRed.copy(alpha = 0.35f * depthLightingAlpha),
-                        Color(0xFFFF4D58).copy(alpha = 0.85f * depthLightingAlpha),
-                        Color.White.copy(alpha = 0.55f * depthLightingAlpha),
-                        Color(0xFFFF4D58).copy(alpha = 0.85f * depthLightingAlpha),
-                        KrasRed.copy(alpha = 0.35f * depthLightingAlpha),
+                        Color(0xFFE5A900).copy(alpha = 0.35f * depthLightingAlpha),
+                        Color(0xFFFFD000).copy(alpha = 0.85f * depthLightingAlpha),
+                        Color(0xFFFFF4B0).copy(alpha = 0.70f * depthLightingAlpha),
+                        Color(0xFFFFD000).copy(alpha = 0.85f * depthLightingAlpha),
+                        Color(0xFFE5A900).copy(alpha = 0.35f * depthLightingAlpha),
                         Color.Transparent
                     ),
                     startX = cx - horizonHalfWidth,
@@ -387,7 +386,7 @@ private fun CinematicKLightingBackdrop(
                 cap = StrokeCap.Round
             )
 
-            // Subtle top-left and bottom-right ambient red silk rim waves (matching reference frame)
+            // Subtle top-left and bottom-right ambient warm gold silk rim waves
             val topSilkGlow = Path().apply {
                 moveTo(0f, size.height * 0.31f)
                 quadraticTo(
@@ -403,8 +402,8 @@ private fun CinematicKLightingBackdrop(
                 path = topSilkGlow,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        KrasRed.copy(alpha = 0.16f * depthLightingAlpha),
-                        Color(0xFF4A0206).copy(alpha = 0.06f * depthLightingAlpha),
+                        Color(0xFFE5A900).copy(alpha = 0.14f * depthLightingAlpha),
+                        Color(0xFF4A3400).copy(alpha = 0.06f * depthLightingAlpha),
                         Color.Transparent
                     ),
                     start = Offset(size.width * 0.22f, size.height * 0.10f),
@@ -427,8 +426,8 @@ private fun CinematicKLightingBackdrop(
                 path = bottomSilkGlow,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        KrasRed.copy(alpha = 0.16f * depthLightingAlpha),
-                        Color(0xFF4A0206).copy(alpha = 0.06f * depthLightingAlpha),
+                        Color(0xFFE5A900).copy(alpha = 0.14f * depthLightingAlpha),
+                        Color(0xFF4A3400).copy(alpha = 0.06f * depthLightingAlpha),
                         Color.Transparent
                     ),
                     start = Offset(size.width * 0.78f, size.height * 0.88f),
@@ -440,16 +439,8 @@ private fun CinematicKLightingBackdrop(
 }
 
 /**
- * High-resolution vector/canvas renderer for the approved red 3D folded-ribbon letter 'K'.
- *
- * Visually matches the approved reference image:
- * 1. Left Vertical Pillar: Rounded top-left corner, dark charcoal/obsidian body (#2B2B33 -> #07070A)
- *    with a glowing neon-crimson left & top rim highlight (#FF6B74 -> #FF1E27 -> #E50914).
- * 2. Lower-Right Leg: Emerges from behind the center of the ribbon with a realistic deep cast shadow
- *    (#0C0102) transitioning into a luminous 3D crimson bevel (#E50914 -> #FF1E27 -> #780308).
- * 3. Sweeping Foreground 3D Crimson Ribbon: Wraps from the bottom-left corner in an S-curve up to
- *    the rounded top-right shoulder and sharp top-right point, complete with sculpted 3D bevels,
- *    specular rim highlights, and an animated diagonal red light sweep (0.5–1.2s).
+ * High-resolution vector/canvas renderer for the approved Pure Gold 3D folded-ribbon letter 'K'
+ * matching the KRAS TV launcher icon and brand mark.
  */
 @Composable
 fun ApprovedRed3DKLogo(
@@ -478,34 +469,29 @@ fun ApprovedRed3DKLogo(
 internal fun buildApproved3DKSilhouettePath(width: Float, height: Float): Path {
     val w = width
     val h = height
+    fun x(v: Float) = w * (v / 108f)
+    fun y(v: Float) = h * (v / 108f)
     return Path().apply {
-        // Left vertical pillar
-        moveTo(w * 0.30f, h * 0.12f)
-        lineTo(w * 0.43f, h * 0.12f)
-        lineTo(w * 0.43f, h * 0.60f)
-        lineTo(w * 0.18f, h * 0.88f)
-        lineTo(w * 0.18f, h * 0.24f)
-        cubicTo(w * 0.18f, h * 0.165f, w * 0.228f, h * 0.12f, w * 0.30f, h * 0.12f)
+        // 1. Lower-right diagonal leg
+        moveTo(x(47.8f), y(50.5f))
+        lineTo(x(57.4f), y(47.0f))
+        lineTo(x(73.5f), y(90.0f))
+        quadraticTo(x(66.1f), y(88.6f), x(59.2f), y(89.0f))
+        lineTo(x(47.2f), y(59.5f))
         close()
 
-        // Lower-right leg
-        moveTo(w * 0.44f, h * 0.52f)
-        lineTo(w * 0.565f, h * 0.385f)
-        lineTo(w * 0.855f, h * 0.88f)
-        lineTo(w * 0.665f, h * 0.88f)
-        cubicTo(w * 0.615f, h * 0.88f, w * 0.582f, h * 0.852f, w * 0.552f, h * 0.800f)
-        lineTo(w * 0.425f, h * 0.585f)
+        // 2. Upper-right diagonal ribbon
+        moveTo(x(59.4f), y(18.0f))
+        lineTo(x(73.5f), y(18.0f))
+        lineTo(x(48.2f), y(67.5f))
+        lineTo(x(48.2f), y(44.8f))
         close()
 
-        // Sweeping foreground crimson ribbon
-        moveTo(w * 0.18f, h * 0.88f)
-        cubicTo(w * 0.18f, h * 0.71f, w * 0.27f, h * 0.54f, w * 0.45f, h * 0.355f)
-        lineTo(w * 0.615f, h * 0.185f)
-        cubicTo(w * 0.665f, h * 0.135f, w * 0.715f, h * 0.12f, w * 0.785f, h * 0.12f)
-        lineTo(w * 0.855f, h * 0.12f)
-        lineTo(w * 0.555f, h * 0.45f)
-        cubicTo(w * 0.435f, h * 0.582f, w * 0.362f, h * 0.705f, w * 0.318f, h * 0.822f)
-        cubicTo(w * 0.300f, h * 0.865f, w * 0.272f, h * 0.88f, w * 0.225f, h * 0.88f)
+        // 3. Left vertical pillar
+        moveTo(x(34.5f), y(18.0f))
+        lineTo(x(48.2f), y(18.0f))
+        lineTo(x(48.2f), y(89.0f))
+        quadraticTo(x(41.3f), y(88.6f), x(34.5f), y(90.0f))
         close()
     }
 }
@@ -517,400 +503,154 @@ internal fun DrawScope.drawApproved3DK(
     val w = size.width
     val h = size.height
 
-    // Normalized coordinate helper (0..100 x 0..100 viewport)
-    fun pt(x: Float, y: Float): Offset = Offset(w * (x / 100f), h * (y / 100f))
+    // 108x108 viewport helper matching ic_kras_k.xml & kras_k_approved.xml exactly
+    fun pt(x: Float, y: Float): Offset = Offset(w * (x / 108f), h * (y / 108f))
 
-    // =========================================================================
-    // 0. SOFT OUTER RIM BLOOM (Behind the K edges, intensifies during 1.2–2.0s)
-    // =========================================================================
+    // 0. Subtle warm gold ambient bloom behind the K edges
     if (depthLightingAlpha > 0.01f) {
-        // Subtle neon-red edge bloom behind the left vertical rim and top-right tip
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    KrasRedBright.copy(alpha = 0.24f * depthLightingAlpha),
+                    Color(0xFFFFD000).copy(alpha = 0.22f * depthLightingAlpha),
                     Color.Transparent
                 ),
-                center = pt(18f, 50f),
-                radius = w * 0.28f
+                center = pt(54f, 54f),
+                radius = w * 0.42f
             ),
-            radius = w * 0.28f,
-            center = pt(18f, 50f)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFF4D58).copy(alpha = 0.22f * depthLightingAlpha),
-                    Color.Transparent
-                ),
-                center = pt(74f, 18f),
-                radius = w * 0.22f
-            ),
-            radius = w * 0.22f,
-            center = pt(74f, 18f)
+            radius = w * 0.42f,
+            center = pt(54f, 54f)
         )
     }
 
-    // =========================================================================
-    // 1. LEFT VERTICAL PILLAR (Dark Obsidian Body + Glowing Red Left/Top Rim)
-    // =========================================================================
-    val leftPillarPath = Path().apply {
-        moveTo(w * 0.30f, h * 0.12f)
-        lineTo(w * 0.43f, h * 0.12f)
-        lineTo(w * 0.43f, h * 0.60f)
-        lineTo(w * 0.18f, h * 0.88f)
-        lineTo(w * 0.18f, h * 0.24f)
-        cubicTo(
-            w * 0.18f, h * 0.165f,
-            w * 0.228f, h * 0.12f,
-            w * 0.30f, h * 0.12f
-        )
-        close()
-    }
-
-    // Dark brushed charcoal / obsidian fill matching the reference image's left pillar
-    drawPath(
-        path = leftPillarPath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xFF32323A),
-                Color(0xFF1E1E24),
-                Color(0xFF101015),
-                Color(0xFF060609)
-            ),
-            start = pt(20f, 12f),
-            end = pt(42f, 76f)
-        )
-    )
-
-    // Cast shadow on the lower portion of the vertical pillar right above the ribbon fold
-    val pillarShadowPath = Path().apply {
-        moveTo(w * 0.18f, h * 0.50f)
-        lineTo(w * 0.43f, h * 0.32f)
-        lineTo(w * 0.43f, h * 0.60f)
-        lineTo(w * 0.18f, h * 0.88f)
-        close()
-    }
-    drawPath(
-        path = pillarShadowPath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xAA040406),
-                Color(0xF2020203)
-            ),
-            start = pt(30f, 34f),
-            end = pt(34f, 64f)
-        )
-    )
-
-    // Subtle dark crimson inner right edge of the vertical pillar
-    drawLine(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xAAFF3842),
-                Color(0x77A8050D),
-                Color.Transparent
-            ),
-            startY = h * 0.12f,
-            endY = h * 0.46f
-        ),
-        start = pt(43f, 12.2f),
-        end = pt(43f, 46f),
-        strokeWidth = (w * 0.009f).coerceAtLeast(1.2f)
-    )
-
-    // Glowing neon-crimson rim highlight along the left & top edges of the vertical pillar
-    val leftPillarRimPath = Path().apply {
-        moveTo(w * 0.183f, h * 0.86f)
-        lineTo(w * 0.183f, h * 0.24f)
-        cubicTo(
-            w * 0.183f, h * 0.168f,
-            w * 0.23f, h * 0.123f,
-            w * 0.30f, h * 0.123f
-        )
-        lineTo(w * 0.428f, h * 0.123f)
-    }
-    // Soft outer glow stroke along left rim
-    drawPath(
-        path = leftPillarRimPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0x99FFE34D),
-                Color(0xBBFFD000),
-                Color(0x99E5A900)
-            ),
-            startY = h * 0.12f,
-            endY = h * 0.86f
-        ),
-        style = Stroke(
-            width = (w * 0.026f).coerceAtLeast(3f),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-    )
-    // Crisp hot gold core stroke along left & top rim
-    drawPath(
-        path = leftPillarRimPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFF4B0),
-                Color(0xFFFFE34D),
-                Color(0xFFFFD000),
-                Color(0xFFE5A900)
-            ),
-            startY = h * 0.12f,
-            endY = h * 0.86f
-        ),
-        style = Stroke(
-            width = (w * 0.011f).coerceAtLeast(1.5f),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-    )
-
-    // =========================================================================
-    // 2. LOWER-RIGHT LEG (Emerges from behind the diagonal ribbon to bottom-right)
-    // =========================================================================
+    // 1. LOWER-RIGHT DIAGONAL LEG (Behind upper ribbon, with subtle concave bottom arch)
     val lowerRightLegPath = Path().apply {
-        moveTo(w * 0.44f, h * 0.52f)
-        lineTo(w * 0.565f, h * 0.385f)
-        lineTo(w * 0.855f, h * 0.88f)
-        lineTo(w * 0.665f, h * 0.88f)
-        cubicTo(
-            w * 0.615f, h * 0.88f,
-            w * 0.582f, h * 0.852f,
-            w * 0.552f, h * 0.800f
+        moveTo(w * (47.8f / 108f), h * (50.5f / 108f))
+        lineTo(w * (57.4f / 108f), h * (47.0f / 108f))
+        lineTo(w * (73.5f / 108f), h * (90.0f / 108f))
+        quadraticTo(
+            w * (66.1f / 108f), h * (88.6f / 108f),
+            w * (59.2f / 108f), h * (89.0f / 108f)
         )
-        lineTo(w * 0.425f, h * 0.585f)
+        lineTo(w * (47.2f / 108f), h * (59.5f / 108f))
         close()
     }
-
-    // Sculpted 3D gold bevel gradient on lower-right leg
     drawPath(
         path = lowerRightLegPath,
         brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xFF1F1602),
-                Color(0xFF6B4C04),
-                Color(0xFFE5A900),
-                Color(0xFFFFD000),
-                Color(0xFF8A6100)
+            colorStops = arrayOf(
+                0.00f to Color(0xFFA66B00),
+                0.24f to Color(0xFFD69700),
+                0.52f to Color(0xFFFFD000),
+                1.00f to Color(0xFFFFE200)
             ),
-            start = pt(46f, 44f),
-            end = pt(82f, 88f)
+            start = pt(52.0f, 48.5f),
+            end = pt(67.8f, 89.8f)
         )
     )
 
-    // Center-right glowing gold core highlight on the lower-right leg
-    val legHighlightPath = Path().apply {
-        moveTo(w * 0.535f, h * 0.47f)
-        lineTo(w * 0.565f, h * 0.385f)
-        lineTo(w * 0.845f, h * 0.865f)
-        lineTo(w * 0.72f, h * 0.81f)
+    // 2. UPPER-RIGHT DIAGONAL RIBBON (Sweeps cleanly over lower leg into vertical stem)
+    val upperRibbonPath = Path().apply {
+        moveTo(w * (59.4f / 108f), h * (18.0f / 108f))
+        lineTo(w * (73.5f / 108f), h * (18.0f / 108f))
+        lineTo(w * (48.2f / 108f), h * (67.5f / 108f))
+        lineTo(w * (48.2f / 108f), h * (44.8f / 108f))
         close()
     }
     drawPath(
-        path = legHighlightPath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0x99FFE34D),
-                Color(0xCCFFD000),
-                Color(0x44B38200)
-            ),
-            start = pt(53f, 45f),
-            end = pt(80f, 84f)
-        )
-    )
-
-    // Deep realistic cast shadow on the lower-right leg directly beneath the overlapping ribbon
-    val legCastShadowPath = Path().apply {
-        moveTo(w * 0.425f, h * 0.585f)
-        lineTo(w * 0.565f, h * 0.385f)
-        lineTo(w * 0.635f, h * 0.505f)
-        lineTo(w * 0.495f, h * 0.695f)
-        close()
-    }
-    drawPath(
-        path = legCastShadowPath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xF5070001),
-                Color(0xCC180103),
-                Color(0x553B0205),
-                Color.Transparent
-            ),
-            start = pt(48f, 45f),
-            end = pt(60f, 62f)
-        )
-    )
-
-    // Upper-right diagonal specular rim on the lower-right leg
-    drawLine(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xEEFF525D),
-                Color(0xAAFF1E27)
-            ),
-            start = pt(56.5f, 38.8f),
-            end = pt(85.2f, 87.6f)
-        ),
-        start = pt(56.5f, 38.8f),
-        end = pt(85.2f, 87.6f),
-        strokeWidth = (w * 0.010f).coerceAtLeast(1.3f),
-        cap = StrokeCap.Round
-    )
-
-    // =========================================================================
-    // 3. SWEEPING FOREGROUND 3D CRIMSON RIBBON (Bottom-Left to Top-Right)
-    // =========================================================================
-    val foregroundRibbonPath = Path().apply {
-        // Start at bottom-left tip (18, 88) where the ribbon curls around the base
-        moveTo(w * 0.18f, h * 0.88f)
-        // Left/upper sweeping S-curve from bottom-left up to the rounded top-right shoulder
-        cubicTo(
-            w * 0.18f, h * 0.71f,
-            w * 0.27f, h * 0.54f,
-            w * 0.45f, h * 0.355f
-        )
-        lineTo(w * 0.615f, h * 0.185f)
-        cubicTo(
-            w * 0.665f, h * 0.135f,
-            w * 0.715f, h * 0.12f,
-            w * 0.785f, h * 0.12f
-        )
-        // Flat horizontal top edge to sharp top-right point (85.5, 12)
-        lineTo(w * 0.855f, h * 0.12f)
-        // Right/lower edge sweeping diagonally down-left to the rounded bottom-left heel
-        lineTo(w * 0.555f, h * 0.45f)
-        cubicTo(
-            w * 0.435f, h * 0.582f,
-            w * 0.362f, h * 0.705f,
-            w * 0.318f, h * 0.822f
-        )
-        cubicTo(
-            w * 0.300f, h * 0.865f,
-            w * 0.272f, h * 0.88f,
-            w * 0.225f, h * 0.88f
-        )
-        close()
-    }
-
-    // Main sculpted 3D luxury gold ribbon body gradient
-    drawPath(
-        path = foregroundRibbonPath,
+        path = upperRibbonPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFFFFE34D),
-                0.14f to Color(0xFF996B00),
-                0.36f to Color(0xFFD99E00),
-                0.62f to Color(0xFFFFD000),
-                0.84f to Color(0xFFFFE34D),
-                1.00f to Color(0xFFFFF4B0)
+                0.00f to Color(0xFFC98900),
+                0.20f to Color(0xFFEEB600),
+                0.48f to Color(0xFFFFD400),
+                1.00f to Color(0xFFFFE400)
             ),
-            start = pt(18f, 88f),
-            end = pt(85.5f, 12f)
+            start = pt(48.2f, 67.5f),
+            end = pt(72.0f, 18.0f)
         )
     )
 
-    // Upper-left 3D bevel highlight along the sweeping ribbon surface
-    val ribbonBevelHighlightPath = Path().apply {
-        moveTo(w * 0.184f, h * 0.875f)
-        cubicTo(
-            w * 0.186f, h * 0.71f,
-            w * 0.276f, h * 0.54f,
-            w * 0.454f, h * 0.356f
+    // Soft warm fold crease shadow strictly inside upper ribbon along the vertical stem fold
+    val foldCreasePath = Path().apply {
+        moveTo(w * (48.2f / 108f), h * (44.8f / 108f))
+        lineTo(w * (55.0f / 108f), h * (31.2f / 108f))
+        lineTo(w * (55.0f / 108f), h * (54.0f / 108f))
+        lineTo(w * (48.2f / 108f), h * (67.5f / 108f))
+        close()
+    }
+    drawPath(
+        path = foldCreasePath,
+        brush = Brush.linearGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xAA854E00),
+                0.55f to Color(0x3CC28200),
+                1.00f to Color(0x00FFD000)
+            ),
+            start = pt(48.2f, 56.0f),
+            end = pt(55.0f, 51.6f)
         )
-        lineTo(w * 0.618f, h * 0.186f)
-        cubicTo(
-            w * 0.668f, h * 0.137f,
-            w * 0.716f, h * 0.123f,
-            w * 0.785f, h * 0.123f
-        )
-        lineTo(w * 0.848f, h * 0.123f)
-        lineTo(w * 0.805f, h * 0.17f)
-        cubicTo(
-            w * 0.735f, h * 0.17f,
-            w * 0.688f, h * 0.186f,
-            w * 0.642f, h * 0.232f
-        )
-        lineTo(w * 0.482f, h * 0.398f)
-        cubicTo(
-            w * 0.318f, h * 0.568f,
-            w * 0.228f, h * 0.725f,
-            w * 0.205f, h * 0.875f
+    )
+
+    // 3. LEFT VERTICAL PILLAR (Bright Luminous Gold with subtle cinema bottom arch)
+    val leftPillarPath = Path().apply {
+        moveTo(w * (34.5f / 108f), h * (18.0f / 108f))
+        lineTo(w * (48.2f / 108f), h * (18.0f / 108f))
+        lineTo(w * (48.2f / 108f), h * (89.0f / 108f))
+        quadraticTo(
+            w * (41.3f / 108f), h * (88.6f / 108f),
+            w * (34.5f / 108f), h * (90.0f / 108f)
         )
         close()
     }
     drawPath(
-        path = ribbonBevelHighlightPath,
+        path = leftPillarPath,
         brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xDDFFF3A6),
-                Color(0x66FFD000),
-                Color(0xAAFFE34D),
-                Color(0xEEFFF8CC)
+            colorStops = arrayOf(
+                0.00f to Color(0xFFFFE400),
+                0.52f to Color(0xFFFFD400),
+                0.86f to Color(0xFFFFC900),
+                1.00f to Color(0xFFF4BA00)
             ),
-            start = pt(18.4f, 87.5f),
-            end = pt(84.8f, 12.3f)
+            start = pt(34.5f, 18.0f),
+            end = pt(48.2f, 90.0f)
         )
     )
 
-    // Razor-sharp glowing specular rim along the ribbon's upper/left S-curve and top edge
-    val ribbonOuterRimPath = Path().apply {
-        moveTo(w * 0.184f, h * 0.876f)
-        cubicTo(
-            w * 0.184f, h * 0.71f,
-            w * 0.272f, h * 0.54f,
-            w * 0.452f, h * 0.355f
-        )
-        lineTo(w * 0.616f, h * 0.185f)
-        cubicTo(
-            w * 0.666f, h * 0.136f,
-            w * 0.716f, h * 0.123f,
-            w * 0.785f, h * 0.123f
-        )
-        lineTo(w * 0.852f, h * 0.123f)
+    // Subtle vertical depth shading along right fold edge of left pillar
+    val pillarFoldEdgePath = Path().apply {
+        moveTo(w * (45.6f / 108f), h * (43.5f / 108f))
+        lineTo(w * (48.2f / 108f), h * (43.5f / 108f))
+        lineTo(w * (48.2f / 108f), h * (69.0f / 108f))
+        lineTo(w * (45.6f / 108f), h * (69.0f / 108f))
+        close()
     }
     drawPath(
-        path = ribbonOuterRimPath,
+        path = pillarFoldEdgePath,
         brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFFFF949B),
-                Color(0xCCFF3842),
-                Color(0xEEFF5C66),
-                Color(0xFFFFC2C7)
+                Color(0x55A06400),
+                Color(0x00FFD000)
             ),
-            start = pt(18.4f, 87.6f),
-            end = pt(85.2f, 12.3f)
-        ),
-        style = Stroke(
-            width = (w * 0.0115f).coerceAtLeast(1.5f),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
+            start = pt(48.2f, 56.0f),
+            end = pt(45.6f, 56.0f)
         )
     )
 
-    // =========================================================================
-    // 4. STAGE 2 (0.5–1.2s): CINEMATIC RED LIGHT SWEEP ACROSS THE LETTER 'K'
-    //    Strictly clipped to the K silhouette via BlendMode.SrcAtop
-    // =========================================================================
+    // 4. CINEMATIC PURE GOLD LIGHT SWEEP ACROSS THE LETTER 'K' (Clipped via BlendMode.SrcAtop)
     if (lightSweepProgress > 0.01f && lightSweepProgress < 0.99f) {
         val diagSpan = w + h
         val sweepCenter = -w * 0.35f + lightSweepProgress * (diagSpan + w * 0.70f)
-        val bandHalfWidth = w * 0.26f
+        val bandHalfWidth = w * 0.24f
 
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
-                    KrasRed.copy(alpha = 0.28f),
-                    Color(0xFFFF4D58).copy(alpha = 0.65f),
-                    Color(0xFFFFD6D9).copy(alpha = 0.82f),
-                    Color(0xFFFF4D58).copy(alpha = 0.65f),
-                    KrasRed.copy(alpha = 0.28f),
+                    Color(0xFFFFD000).copy(alpha = 0.26f),
+                    Color(0xFFFFF08A).copy(alpha = 0.62f),
+                    Color(0xFFFFFBE0).copy(alpha = 0.85f),
+                    Color(0xFFFFF08A).copy(alpha = 0.62f),
+                    Color(0xFFFFD000).copy(alpha = 0.26f),
                     Color.Transparent
                 ),
                 start = Offset(sweepCenter - bandHalfWidth, sweepCenter - bandHalfWidth * 0.65f),
@@ -920,17 +660,14 @@ internal fun DrawScope.drawApproved3DK(
         )
     }
 
-    // =========================================================================
-    // 5. STAGE 3 (1.2–2.0s): SUBTLE 3D DEPTH & SOFT SPECULAR SHEEN OVERLAY
-    //    Strictly clipped to the K silhouette via BlendMode.SrcAtop
-    // =========================================================================
+    // 5. SUBTLE 3D LUXURY GOLD SPECULAR SHEEN OVERLAY
     if (depthLightingAlpha > 0.01f) {
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFFF858D).copy(alpha = 0.16f * depthLightingAlpha),
+                    Color(0xFFFFF4B0).copy(alpha = 0.14f * depthLightingAlpha),
                     Color.Transparent,
-                    Color(0xFFFF1E27).copy(alpha = 0.14f * depthLightingAlpha)
+                    Color(0xFFFFD000).copy(alpha = 0.12f * depthLightingAlpha)
                 ),
                 start = Offset(0f, 0f),
                 end = Offset(w, h)

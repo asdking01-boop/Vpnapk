@@ -4146,7 +4146,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
 
                 val lastCheckMs = repository.getLastUpdateCheckMs()
                 val now = System.currentTimeMillis()
-                if (now - lastCheckMs >= AppUpdater.SIX_HOURS_MS) {
+                if (now - lastCheckMs >= AppUpdater.AUTO_CHECK_INTERVAL_MS) {
                     checkForUpdates(isManual = false)
                 }
             } catch (e: Exception) {
@@ -4168,10 +4168,10 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                 )
 
                 val result = appUpdater.checkLatestRelease(BuildConfig.VERSION_CODE)
-                repository.saveLastUpdateCheckMs(System.currentTimeMillis())
 
                 when (result) {
                     is ReleaseCheckResult.UpdateAvailable -> {
+                        repository.saveLastUpdateCheckMs(System.currentTimeMillis())
                         _updateState.value = _updateState.value.copy(
                             isChecking = false,
                             availableRelease = result.release,
@@ -4182,6 +4182,7 @@ class KrasViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     is ReleaseCheckResult.UpToDate -> {
+                        repository.saveLastUpdateCheckMs(System.currentTimeMillis())
                         _updateState.value = _updateState.value.copy(
                             isChecking = false,
                             statusMessage = if (isManual) "You are up to date" else _updateState.value.statusMessage,

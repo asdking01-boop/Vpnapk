@@ -117,9 +117,9 @@ private fun DrawScope.drawExtrudedDepth(path: Path) {
             path = path,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFF420206),
-                    Color(0xFF220103),
-                    Color(0xFF0A0102)
+                    Color(0xFF4A3400),
+                    Color(0xFF261A00),
+                    Color(0xFF0E0900)
                 ),
                 start = Offset.Zero,
                 end = Offset(size.width, size.height)
@@ -310,7 +310,7 @@ private fun DrawScope.draw3DLetterR() {
     )
     drawLine(
         brush = Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0xEEFF5C66), Color(0xBBFF1E27)),
+            colors = listOf(Color.Transparent, Color(0xEEFFE34D), Color(0xBBFFD000)),
             start = pt(66f, 49f),
             end = pt(92f, 95f)
         ),
@@ -632,11 +632,11 @@ private fun DrawScope.draw3DLetterT() {
         stem,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFF1F1F26),
-                0.22f to Color(0xFF2B0205),
-                0.55f to Color(0xFFD60812),
-                0.85f to Color(0xFFFF1E27),
-                1.00f to Color(0xFF6E0208)
+                0.00f to Color(0xFF2B2208),
+                0.22f to Color(0xFF6B4700),
+                0.55f to Color(0xFFE5A900),
+                0.85f to Color(0xFFFFD000),
+                1.00f to Color(0xFF8C6200)
             ),
             start = pt(37f, 18f),
             end = pt(63f, 96f)
@@ -744,7 +744,7 @@ private fun DrawScope.draw3DLetterV() {
     )
     drawLine(
         brush = Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0xEEFF5C66), Color(0xFFFFB4BA)),
+            colors = listOf(Color.Transparent, Color(0xEEFFE34D), Color(0xFFFFF4B0)),
             start = pt(58f, 88f),
             end = pt(93f, 5f)
         ),

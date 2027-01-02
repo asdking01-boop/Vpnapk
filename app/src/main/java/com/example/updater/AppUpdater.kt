@@ -82,10 +82,14 @@ class AppUpdater(
     companion object {
         const val APK_ASSET_NAME = "KrasTV.apk"
         const val SIX_HOURS_MS = 6L * 60L * 60L * 1000L
+        const val AUTO_CHECK_INTERVAL_MS = 15L * 60L * 1000L
         private const val UPDATES_DIR_NAME = "updates"
 
         val latestReleaseApiUrl: String
             get() = "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest"
+
+        val latestReleaseWebUrl: String
+            get() = "https://github.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest"
 
         /**
          * Extracts the numeric version from a GitHub tag_name (e.g. "v12" -> 12).
@@ -330,9 +334,10 @@ class AppUpdater(
             httpClient.newCall(request).execute().use { response ->
                 val code = response.code
                 if (code == 403 || code == 429) {
-                    return@withContext ReleaseCheckResult.RateLimited(
-                        "GitHub API rate limit reached (HTTP $code). Please try again later."
-                    )
+                    return@withContext checkLatestReleaseViaWebRedirect(currentVersionCode)
+                        ?: ReleaseCheckResult.RateLimited(
+                            "GitHub API rate limit reached (HTTP $code). Please try again later."
+                        )
                 }
                 if (code == 404) {
                     return@withContext ReleaseCheckResult.MissingAsset(
@@ -340,14 +345,16 @@ class AppUpdater(
                     )
                 }
                 if (!response.isSuccessful) {
-                    return@withContext ReleaseCheckResult.Error(
-                        "Update server returned HTTP $code."
-                    )
+                    return@withContext checkLatestReleaseViaWebRedirect(currentVersionCode)
+                        ?: ReleaseCheckResult.Error(
+                            "Update server returned HTTP $code."
+                        )
                 }
 
                 val bodyStr = response.body?.string().orEmpty()
                 if (bodyStr.isBlank()) {
-                    return@withContext ReleaseCheckResult.Error("Empty response from update server.")
+                    return@withContext checkLatestReleaseViaWebRedirect(currentVersionCode)
+                        ?: ReleaseCheckResult.Error("Empty response from update server.")
                 }
 
                 parseReleaseJson(bodyStr, currentVersionCode)
@@ -358,6 +365,70 @@ class AppUpdater(
             ReleaseCheckResult.NetworkError("Unable to reach update server. Check your internet connection.")
         } catch (e: Exception) {
             ReleaseCheckResult.Error(e.message ?: "Unexpected error while checking for updates.")
+        }
+    }
+
+    /**
+     * Rate-limit-free fallback: resolves https://github.com/{owner}/{repo}/releases/latest
+     * HTTP 302 redirect -> /releases/tag/{tagName}, avoiding GitHub API's 60 req/hr per-IP cap.
+     */
+    private fun checkLatestReleaseViaWebRedirect(currentVersionCode: Int): ReleaseCheckResult? {
+        return try {
+            val noRedirectClient = httpClient.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+
+            val latestReq = Request.Builder()
+                .url(latestReleaseWebUrl)
+                .header("User-Agent", "KrasTV-Android/${BuildConfig.VERSION_NAME}")
+                .head()
+                .build()
+
+            val location = noRedirectClient.newCall(latestReq).execute().use { resp ->
+                if (resp.code in 300..399) resp.header("Location")?.trim() else null
+            } ?: return null
+
+            val tagName = location.substringAfterLast("/tag/", "").substringBefore('?').substringBefore('#').trim()
+            if (tagName.isEmpty()) return null
+
+            val versionNumber = parseTagVersionNumber(tagName)
+            if (versionNumber <= 0) return null
+
+            if (versionNumber <= currentVersionCode) {
+                return ReleaseCheckResult.UpToDate(
+                    currentVersionCode = currentVersionCode,
+                    latestVersionNumber = versionNumber,
+                    tagName = tagName
+                )
+            }
+
+            val downloadUrl = "https://github.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/download/$tagName/$APK_ASSET_NAME"
+            val assetCheckReq = Request.Builder()
+                .url(downloadUrl)
+                .header("User-Agent", "KrasTV-Android/${BuildConfig.VERSION_NAME}")
+                .head()
+                .build()
+
+            val assetExists = noRedirectClient.newCall(assetCheckReq).execute().use { resp ->
+                resp.code in 200..399
+            }
+            if (!assetExists) {
+                return ReleaseCheckResult.MissingAsset("Release $tagName does not contain $APK_ASSET_NAME.")
+            }
+
+            ReleaseCheckResult.UpdateAvailable(
+                GithubReleaseInfo(
+                    tagName = tagName,
+                    versionNumber = versionNumber,
+                    body = "New update $tagName is available with visual refinements, bug fixes, and performance improvements.",
+                    assetName = APK_ASSET_NAME,
+                    downloadUrl = downloadUrl,
+                    assetSize = 0L
+                )
+            )
+        } catch (_: Exception) {
+            null
         }
     }
 

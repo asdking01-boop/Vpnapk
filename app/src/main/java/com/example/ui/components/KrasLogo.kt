@@ -58,9 +58,9 @@ fun KrasLogo(
     onKPositioned: ((LayoutCoordinates) -> Unit)? = null,
     usePremium3DLogo: Boolean = LocalPremiumExperienceState.current.usePremium3DLogo
 ) {
-    // Exact aspect ratio of the original K glyph in ic_kras_k is 44.5 / 54 ≈ 0.824 (kept untouched)
-    val kWidth = height * (44.5f / 54f)
-    val spacerLetter = if (usePremium3DLogo) height * 0.10f else height * 0.13f
+    // Exact aspect ratio of the folded-ribbon gold K glyph in ic_kras_k is 39 / 72 ≈ 0.542
+    val kWidth = height * (39f / 72f)
+    val spacerLetter = if (usePremium3DLogo) height * 0.10f else height * 0.12f
     val spacerWord = if (usePremium3DLogo) height * 0.30f else height * 0.28f
 
     Row(
@@ -70,7 +70,7 @@ fun KrasLogo(
             .width(IntrinsicSize.Max)
             .testTag("kras_tv_logo")
     ) {
-        // 1. THE ORIGINAL 3D METALLIC RED LETTER 'K' (Preserved 100% unchanged)
+        // 1. LUXURY 3D FOLDED-RIBBON GOLD LETTER 'K'
         Box(
             modifier = Modifier
                 .size(width = kWidth, height = height)
@@ -86,7 +86,7 @@ fun KrasLogo(
 
         Spacer(modifier = Modifier.width(spacerLetter))
 
-        // 2. "RAS TV" — Sculpted 3D Metallic Red Letters (Premium) OR Preserved Classic Original
+        // 2. "RAS TV" — Sculpted 3D Metallic Gold Letters
         if (letterAlphaProvider != null) {
             // Animated per-letter reveal mode with reflective light sweep
             Row(
@@ -106,9 +106,9 @@ fun KrasLogo(
                                 brush = Brush.linearGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        Color(0x55E2E8F0),
+                                        Color(0x55FFF08A),
                                         Color(0xE6FFFFFF),
-                                        Color(0x88FF4D58),
+                                        Color(0x88FFD000),
                                         Color.Transparent
                                     ),
                                     start = Offset(startX, 0f),
@@ -177,8 +177,8 @@ fun KrasLogo(
 
 /**
  * Renders the vector drawable "ic_kras_k" via Android Native VectorDrawable.
- * Automatically fits the K glyph (viewport X: 32..76.5, Y: 27..81) to the canvas bounds
- * so there is zero empty padding around the letter, aligning seamlessly with "RAS TV".
+ * Automatically fits the K glyph (viewport X: 34.5..73.5, Y: 18..90) to the canvas bounds
+ * so there is zero clipping or empty padding around the letter, aligning seamlessly with "RAS TV".
  */
 @Composable
 fun SharedGlassK(
@@ -191,10 +191,10 @@ fun SharedGlassK(
 
     Canvas(modifier = modifier) {
         kDrawable?.let { drawable ->
-            val glyphLeft = 32f
-            val glyphTop = 27f
-            val glyphWidth = 44.5f
-            val glyphHeight = 54f
+            val glyphLeft = 34.5f
+            val glyphTop = 18f
+            val glyphWidth = 39f
+            val glyphHeight = 72f
 
             val scaleX = size.width / glyphWidth
             val scaleY = size.height / glyphHeight

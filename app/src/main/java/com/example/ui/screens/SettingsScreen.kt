@@ -890,7 +890,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = if (isArabic) "يتحقق من إصدارات GitHub في الخلفية كل 6 ساعات" else "Checks GitHub Releases in the background at most once every 6 hours",
+                                text = if (isArabic) "يتحقق من إصدارات GitHub تلقائياً كل 15 دقيقة" else "Checks GitHub Releases automatically up to once every 15 minutes",
                                 color = TextSecondary,
                                 fontSize = 11.sp
                             )
