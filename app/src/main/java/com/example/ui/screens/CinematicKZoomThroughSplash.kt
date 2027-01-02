@@ -252,12 +252,20 @@ fun CinematicKZoomThroughSplash(
         contentAlignment = Alignment.Center
     ) {
         val minScreenDim = minOf(maxWidth, maxHeight)
-        val kBoxSize = (minScreenDim * 0.44f).coerceIn(156.dp, 240.dp)
+        val logoHeight = (minScreenDim * 0.145f).coerceIn(48.dp, 68.dp)
+        val kCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (logoHeight * 1.92f).toPx()
+        }
+        val letterOrder = listOf('R', 'A', 'S', 'T', 'V')
+
+        // Smooth K -> KRAS TV reveal timeline inside the 0–1800ms zoom-through splash
+        val kGlideProgress = ((elapsedMs - 260L).toFloat() / 360f).coerceIn(0f, 1f)
+        val kCenterShiftFraction = 1f - (1f - (1f - kGlideProgress).pow(3))
+        val wordReveal = ((elapsedMs - 320L).toFloat() / 520f).coerceIn(0f, 1f)
+        val wordSweep = ((elapsedMs - 680L).toFloat() / 420f).coerceIn(0f, 1f)
 
         // =====================================================================
-        // LAYER 1: PURE AMOLED BLACK BACKDROP + SOFT AMBIENT CRIMSON AURA
-        // Fades smoothly via synchronized crossfade (0.7–1.5s) to reveal the
-        // live, preloaded Home screen directly underneath — zero masks or shapes.
+        // LAYER 1: PURE AMOLED BLACK BACKDROP + SOFT AMBIENT THEME GLOW
         // =====================================================================
         if (frame.backdropAlpha > 0.002f) {
             Box(
@@ -294,39 +302,52 @@ fun CinematicKZoomThroughSplash(
         }
 
         // =====================================================================
-        // LAYER 2: ORIGINAL METALLIC RED 3D LETTER 'K'
-        // Pure GPU graphicsLayer scaleX/scaleY/alpha with clip = false so the
-        // expanding K never clips and never displays any rectangular boundaries.
+        // LAYER 2: ANIMATED 'K' COMPLETING INTO FULL 'KRAS TV' WORDMARK
         // =====================================================================
         if (frame.kAlpha > 0.002f) {
-            val isSweepActive = frame.lightSweepProgress > 0.005f && frame.lightSweepProgress < 0.995f
+            // Keep zoom smooth and legible so "KRAS TV" reads clearly before dissolving into Home
+            val visualScale = if (elapsedMs <= 950L) {
+                1f + ((elapsedMs.toFloat() / 950f) * 0.06f)
+            } else {
+                val pOut = ((elapsedMs - 950L).toFloat() / 850f).coerceIn(0f, 1f)
+                1.06f + pOut.pow(2.2f) * 1.45f
+            }
+
             Box(
                 modifier = Modifier
-                    .size(kBoxSize)
                     .graphicsLayer {
-                        scaleX = frame.kScale
-                        scaleY = frame.kScale
+                        scaleX = visualScale
+                        scaleY = visualScale
                         alpha = frame.kAlpha
                         clip = false
                         transformOrigin = TransformOrigin.Center
-                        // Offscreen layer is used strictly during the 0.3–0.7s light reflection sweep
-                        // (when scale is ~1.0x–1.14x) so SrcAtop stays confined inside the K paths.
-                        compositingStrategy = if (isSweepActive) {
-                            CompositingStrategy.Offscreen
-                        } else {
-                            CompositingStrategy.Auto
-                        }
                     }
-                    .testTag("zoom_through_k_glyph")
+                    .testTag("zoom_through_k_glyph"),
+                contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Exact original metallic red 3D K with generous internal transparent margins
-                    // (depthLightingAlpha = 0f avoids outer edge circles touching canvas bounds)
-                    drawApproved3DK(
-                        lightSweepProgress = if (isSweepActive) frame.lightSweepProgress else 0f,
-                        depthLightingAlpha = 0f
-                    )
-                }
+                com.example.ui.components.KrasLogo(
+                    height = logoHeight,
+                    kModifier = Modifier.graphicsLayer {
+                        translationX = kCenterOffsetPx * kCenterShiftFraction
+                        val soloKBoost = 1f + 0.50f * kCenterShiftFraction
+                        scaleX = soloKBoost
+                        scaleY = soloKBoost
+                    },
+                    letterAlphaProvider = { ch ->
+                        val idx = letterOrder.indexOf(ch.uppercaseChar()).coerceAtLeast(0)
+                        val start = idx * 0.14f
+                        val end = (start + 0.42f).coerceAtMost(1f)
+                        ((wordReveal - start) / (end - start)).coerceIn(0f, 1f)
+                    },
+                    letterOffsetProvider = { ch ->
+                        val idx = letterOrder.indexOf(ch.uppercaseChar()).coerceAtLeast(0)
+                        val start = idx * 0.14f
+                        val end = (start + 0.42f).coerceAtMost(1f)
+                        val p = ((wordReveal - start) / (end - start)).coerceIn(0f, 1f)
+                        (1f - p) * 24f
+                    },
+                    wordSweepProgress = wordSweep
+                )
             }
         }
     }

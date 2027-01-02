@@ -93,26 +93,27 @@ fun KrasLogo(
                         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                         .drawWithContent {
                             drawContent()
-                            if (wordSweepProgress > 0.01f && wordSweepProgress < 0.99f) {
-                                val w = size.width
-                                val h = size.height
-                                val beamWidth = w * 0.38f
-                                val startX = (wordSweepProgress * (w + beamWidth * 2f)) - beamWidth
-                                drawRect(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color(0x55FFF08A),
-                                            Color(0xE6FFFFFF),
-                                            Color(0x88FFD000),
-                                            Color.Transparent
-                                        ),
-                                        start = Offset(startX, 0f),
-                                        end = Offset(startX + beamWidth, h)
+                        if (wordSweepProgress > 0.01f && wordSweepProgress < 0.99f) {
+                            val palette = com.example.ui.theme.KrasThemePaletteState.current
+                            val w = size.width
+                            val h = size.height
+                            val beamWidth = w * 0.38f
+                            val startX = (wordSweepProgress * (w + beamWidth * 2f)) - beamWidth
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        palette.accentLight.copy(alpha = 0.38f),
+                                        palette.logoSweepCore.copy(alpha = 0.90f),
+                                        palette.accent.copy(alpha = 0.55f),
+                                        Color.Transparent
                                     ),
-                                    blendMode = BlendMode.SrcAtop
-                                )
-                            }
+                                    start = Offset(startX, 0f),
+                                    end = Offset(startX + beamWidth, h)
+                                ),
+                                blendMode = BlendMode.SrcAtop
+                            )
+                        }
                         }
                 ) {
                     listOf('R', 'A', 'S').forEach { ch ->

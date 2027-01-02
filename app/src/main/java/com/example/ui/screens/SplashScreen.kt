@@ -98,22 +98,21 @@ fun SplashScreen(
         }
     }
 
-    // Phase 1 (0.0–0.5s): Center red ambient light emergence
+    // Phase 1 (0.0–0.55s): Center ambient light & bold letter 'K' emergence at exact center
     val centerLightAlpha = remember { Animatable(if (isReducedMotion) 0.55f else 0f) }
     val centerLightScale = remember { Animatable(if (isReducedMotion) 1f else 0.68f) }
-
-    // Phase 2 (0.5–1.2s): 3D letter K emergence & red light sweep across the K
     val kAlpha = remember { Animatable(if (isReducedMotion) 1f else 0f) }
-    val lightSweepProgress = remember { Animatable(0f) }
+    val kScale = remember { Animatable(if (isReducedMotion) 1f else 0.88f) }
 
-    // Phase 2 & 3 (0.5–2.0s): Gentle cinematic zoom & 3D depth/reflections/horizon lighting
-    val kScale = remember { Animatable(if (isReducedMotion) 1f else 0.94f) }
+    // Phase 2 (0.55–1.35s): 'K' glides left from screen center as 'R A S  T V' cascade into full "KRAS TV"
+    val kCenterShiftFraction = remember { Animatable(if (isReducedMotion) 0f else 1f) }
+    val wordRevealProgress = remember { Animatable(if (isReducedMotion) 1f else 0f) }
+    val lightSweepProgress = remember { Animatable(0f) }
     val depthLightingAlpha = remember { Animatable(if (isReducedMotion) 0.9f else 0f) }
 
-    // Phase 4 (2.0–2.5s): Smooth fade into pure AMOLED black (#000000)
+    // Phase 4 (2.05–2.50s): Smooth fade into live Home screen
     val masterFadeAlpha = remember { Animatable(1f) }
 
-    // Functional loading state indicator (shown only if actual loading is still required after 2.0s)
     var showLoadingIndicator by remember { mutableStateOf(false) }
     var hasFinished by remember { mutableStateOf(false) }
 
@@ -125,12 +124,10 @@ fun SplashScreen(
     }
 
     LaunchedEffect(isReducedMotion) {
-        // Wait for the very first composed frame so animation timing starts cleanly at 0.0s
         withFrameNanos { }
 
         if (isReducedMotion) {
-            // Reduced motion accessibility mode: calm static display then smooth fade to black
-            delay(450)
+            delay(500)
             masterFadeAlpha.animateTo(
                 targetValue = 0f,
                 animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
@@ -140,84 +137,81 @@ fun SplashScreen(
         }
 
         coroutineScope {
-            // =========================================================================
-            // 0.0–0.5s (0–500ms):
-            // Start with a completely black screen. A subtle red light begins to appear in the center.
-            // =========================================================================
+            // Stage 1 (0.0–0.55s): Ambient light + centered 'K' emerges boldly from pure black
             launch {
                 centerLightAlpha.animateTo(
-                    targetValue = 0.52f,
-                    animationSpec = tween(durationMillis = 500, easing = LinearOutSlowInEasing)
+                    targetValue = 0.72f,
+                    animationSpec = tween(durationMillis = 550, easing = LinearOutSlowInEasing)
                 )
             }
             launch {
                 centerLightScale.animateTo(
                     targetValue = 1.0f,
-                    animationSpec = tween(durationMillis = 500, easing = LinearOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 550, easing = LinearOutSlowInEasing)
                 )
             }
-
-            // =========================================================================
-            // 0.5–1.2s (500–1200ms):
-            // The letter K gradually emerges from darkness.
-            // A beautiful red light sweeps across the letter with smooth, premium easing.
-            // =========================================================================
             launch {
-                delay(500)
+                delay(80)
                 kAlpha.animateTo(
                     targetValue = 1.0f,
-                    animationSpec = tween(durationMillis = 700, easing = CinematicEmergenceEasing)
+                    animationSpec = tween(durationMillis = 420, easing = CinematicEmergenceEasing)
                 )
             }
             launch {
-                delay(500)
-                lightSweepProgress.animateTo(
-                    targetValue = 1.0f,
-                    animationSpec = tween(durationMillis = 700, easing = CinematicSweepEasing)
-                )
-            }
-            launch {
-                delay(500)
-                centerLightAlpha.animateTo(
-                    targetValue = 0.78f,
-                    animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
-                )
-            }
-
-            // =========================================================================
-            // 0.5–2.0s (500–2000ms):
-            // Very gentle continuous cinematic zoom across emergence and full visibility
-            // =========================================================================
-            launch {
-                delay(500)
+                delay(80)
                 kScale.animateTo(
-                    targetValue = 1.045f,
-                    animationSpec = tween(durationMillis = 1500, easing = CinematicZoomEasing)
+                    targetValue = 1.0f,
+                    animationSpec = tween(durationMillis = 480, easing = CinematicEmergenceEasing)
                 )
             }
 
-            // =========================================================================
-            // 1.2–2.0s (1200–2000ms):
-            // The K becomes fully visible. Add subtle depth, soft reflections, and elegant red lighting.
-            // =========================================================================
+            // Stage 2 (0.58–1.42s): 'K' glides from center to start of wordmark as 'RAS TV' completes
             launch {
-                delay(950)
+                delay(580)
+                kCenterShiftFraction.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 560, easing = CinematicEmergenceEasing)
+                )
+            }
+            launch {
+                delay(680)
+                wordRevealProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 680, easing = CinematicEmergenceEasing)
+                )
+            }
+            launch {
+                delay(1100)
+                lightSweepProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 650, easing = CinematicSweepEasing)
+                )
+            }
+
+            // Stage 3 (1.10–2.05s): Full "KRAS TV" glows with horizon reflection & gentle cinema push
+            launch {
+                delay(1050)
                 depthLightingAlpha.animateTo(
                     targetValue = 1.0f,
-                    animationSpec = tween(durationMillis = 850, easing = CinematicEmergenceEasing)
+                    animationSpec = tween(durationMillis = 750, easing = CinematicEmergenceEasing)
                 )
             }
             launch {
-                delay(1200)
+                delay(1300)
+                kScale.animateTo(
+                    targetValue = 1.05f,
+                    animationSpec = tween(durationMillis = 750, easing = CinematicZoomEasing)
+                )
+            }
+            launch {
+                delay(1300)
                 centerLightScale.animateTo(
-                    targetValue = 1.14f,
-                    animationSpec = tween(durationMillis = 800, easing = CinematicZoomEasing)
+                    targetValue = 1.15f,
+                    animationSpec = tween(durationMillis = 750, easing = CinematicZoomEasing)
                 )
             }
         }
 
-        // At 2.0s (2000ms): If actual data loading is still active, wait briefly with a subtle
-        // non-intrusive indicator so we never block startup unnecessarily (capped at 800ms max).
         if (isLoading) {
             showLoadingIndicator = true
             var waitedMs = 0
@@ -228,21 +222,18 @@ fun SplashScreen(
             showLoadingIndicator = false
         }
 
-        // =========================================================================
-        // 2.0–2.5s (2000–2500ms):
-        // The K smoothly fades into black. Transition directly to the KRAS TV home screen.
-        // =========================================================================
+        // Stage 4 (2.05–2.50s): Smooth dissolve into live Home screen
         coroutineScope {
             launch {
                 kScale.animateTo(
-                    targetValue = 1.065f,
-                    animationSpec = tween(durationMillis = 500, easing = CinematicFadeOutEasing)
+                    targetValue = 1.08f,
+                    animationSpec = tween(durationMillis = 450, easing = CinematicFadeOutEasing)
                 )
             }
             launch {
                 masterFadeAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 500, easing = CinematicFadeOutEasing)
+                    animationSpec = tween(durationMillis = 450, easing = CinematicFadeOutEasing)
                 )
             }
         }
@@ -254,22 +245,24 @@ fun SplashScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black) // Pure AMOLED black (#000000)
-            .semantics { contentDescription = "KRAS TV Animated K Intro" }
+            .semantics { contentDescription = "KRAS TV Animated Intro" }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                // Never block application startup unnecessarily: allow instant tap-to-skip
                 finishSplash()
             }
             .testTag("splash_screen_root"),
         contentAlignment = Alignment.Center
     ) {
-        // Maintain proper aspect ratio across compact phones, Samsung Galaxy S26 Ultra, and tablets
         val minScreenDim = minOf(maxWidth, maxHeight)
-        val kBoxSize = (minScreenDim * 0.44f).coerceIn(156.dp, 240.dp)
+        val logoHeight = (minScreenDim * 0.145f).coerceIn(48.dp, 68.dp)
+        // Approximate half-width offset so 'K' starts dead-center before gliding left to reveal 'RAS TV'
+        val kCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (logoHeight * 1.92f).toPx()
+        }
+        val letterOrder = listOf('R', 'A', 'S', 'T', 'V')
 
-        // Master scene container that smoothly fades into pure AMOLED black during 2.0–2.5s
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -278,23 +271,51 @@ fun SplashScreen(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // 1. AMBIENT CINEMATIC LIGHTING & CENTER RED LIGHT (0.0–2.0s)
+            // 1. AMBIENT CINEMATIC LIGHTING & HORIZON REFLECTION
             CinematicKLightingBackdrop(
                 centerLightAlpha = centerLightAlpha.value,
                 centerLightScale = centerLightScale.value,
                 depthLightingAlpha = depthLightingAlpha.value
             )
 
-            // 2. MAIN RED 3D LETTER 'K' LOGO (Visually identical to approved reference image, NO text)
-            ApprovedRed3DKLogo(
-                kAlpha = kAlpha.value,
-                kScale = kScale.value,
-                lightSweepProgress = lightSweepProgress.value,
-                depthLightingAlpha = depthLightingAlpha.value,
+            // 2. ANIMATED 'K' -> FULL 'KRAS TV' WORDMARK REVEAL
+            Box(
                 modifier = Modifier
-                    .size(kBoxSize)
-                    .testTag("splash_k_logo")
-            )
+                    .graphicsLayer {
+                        scaleX = kScale.value
+                        scaleY = kScale.value
+                    }
+                    .testTag("splash_k_logo"),
+                contentAlignment = Alignment.Center
+            ) {
+                val shiftPx = kCenterOffsetPx * kCenterShiftFraction.value
+                val reveal = wordRevealProgress.value
+
+                com.example.ui.components.KrasLogo(
+                    height = logoHeight,
+                    kModifier = Modifier.graphicsLayer {
+                        alpha = kAlpha.value
+                        translationX = shiftPx
+                        val soloKBoost = 1f + 0.55f * kCenterShiftFraction.value
+                        scaleX = soloKBoost
+                        scaleY = soloKBoost
+                    },
+                    letterAlphaProvider = { ch ->
+                        val idx = letterOrder.indexOf(ch.uppercaseChar()).coerceAtLeast(0)
+                        val start = idx * 0.13f
+                        val end = (start + 0.42f).coerceAtMost(1f)
+                        ((reveal - start) / (end - start)).coerceIn(0f, 1f)
+                    },
+                    letterOffsetProvider = { ch ->
+                        val idx = letterOrder.indexOf(ch.uppercaseChar()).coerceAtLeast(0)
+                        val start = idx * 0.13f
+                        val end = (start + 0.42f).coerceAtMost(1f)
+                        val p = ((reveal - start) / (end - start)).coerceIn(0f, 1f)
+                        (1f - p) * 26f
+                    },
+                    wordSweepProgress = lightSweepProgress.value
+                )
+            }
 
             // 3. FUNCTIONAL LOADING INDICATOR (Only displayed if actual data loading is still active)
             if (showLoadingIndicator && isLoading) {
